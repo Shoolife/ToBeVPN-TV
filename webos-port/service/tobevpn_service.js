@@ -28,7 +28,7 @@ var PROBE_CONFIG = STATE + '/probe.json';
 var SPEED_HISTORY_FILE = STATE + '/speed_history.json';
 var TRAFFIC_LOG_FILE = STATE + '/traffic_log.json';
 var PROBE_TARGETS = ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204'];
-var APP_VERSION = process.env.TOBEVPN_APP_VERSION || '1.0.37-tv';
+var APP_VERSION = process.env.TOBEVPN_APP_VERSION || '1.0.38-tv';
 var UPDATE_REPO = 'Shoolife/ToBeVPN-TV';
 // Test hook: a releases JSON served elsewhere instead of the GitHub API.
 var UPDATE_API = process.env.TOBEVPN_UPDATE_API || 'https://api.github.com/repos/' + UPDATE_REPO + '/releases';
@@ -725,7 +725,7 @@ function connectFirstReachable(host, port, timeoutMs, localAddress, callback) {
 }
 
 Controller.prototype.lanAddress = function () {
-  var match = /inet (\d+\.\d+\.\d+\.\d+)/.exec(run(IP, ['-4', 'addr', 'show', 'dev', 'wlan0']).stdout);
+  var match = /inet (\d+\.\d+\.\d+\.\d+)/.exec(run(IP, ['-4', 'addr', 'show', 'dev', defaultRoute().dev]).stdout);
   return match ? match[1] : null;
 };
 Controller.prototype.ensureLanBypass = function () {
@@ -1354,18 +1354,34 @@ Controller.prototype.deleteRule = function (pref) {
 };
 
 Controller.prototype.cleanupRoutes = function () {
-  this.deleteRule(20100); this.deleteRule(20020); this.deleteRule(20010); this.deleteRule(20005);
-  run(IP, ['route', 'flush', 'table', '20']);
+  this.cleanupPolicy();
+  this.deleteRule(20005);
   run(IP, ['link', 'del', 'tobe0']);
 };
 
 Controller.prototype.cleanupPolicy = function () {
   this.deleteRule(20100); this.deleteRule(20020); this.deleteRule(20010);
   run(IP, ['route', 'flush', 'table', '20']);
+  this.cleanupSplitRoutes();
 };
 
+// The interface the TV reaches the internet by (the main table's default
+// route): Wi-Fi or cable, whichever it is; wlan0 when there is none.
+function defaultRoute() {
+  var line = run(IP, ['-4', 'route', 'show', 'default']).stdout.split('\n')[0] || '';
+  var via = /\bvia (\d+\.\d+\.\d+\.\d+)/.exec(line);
+  var dev = /\bdev (\S+)/.exec(line);
+  return { via: via ? via[1] : null, dev: dev && dev[1] !== 'tobe0' ? dev[1] : 'wlan0' };
+}
+
+/** What `ip` said when it failed (for the error shown, so support can see why). */
+function why(result) {
+  var text = (result.stderr || result.stdout || '').replace(/\s+/g, ' ').trim();
+  return text ? ': ' + text.slice(0, 160) : '';
+}
+
 Controller.prototype.lanRoutes = function () {
-  var result = run(IP, ['-4', 'route', 'show', 'dev', 'wlan0', 'scope', 'link']);
+  var result = run(IP, ['-4', 'route', 'show', 'dev', defaultRoute().dev, 'scope', 'link']);
   var routes = [];
   result.stdout.split('\n').forEach(function (line) {
     var firstPart = line.trim().split(/\s+/)[0] || '';
@@ -1374,17 +1390,57 @@ Controller.prototype.lanRoutes = function () {
   return routes.length ? unique(routes) : ['192.168.0.0/16'];
 };
 
+// Whether the kernel has policy routing (several route tables, ip rule):
+// some TVs' kernels are built without it, and then "ip rule add" fails.
+Controller.prototype.policyRouting = function () {
+  this.deleteRule(19990);
+  var ok = run(IP, ['rule', 'add', 'lookup', 'main', 'pref', '19990']).status === 0;
+  this.deleteRule(19990);
+  return ok;
+};
+
+Controller.prototype.cleanupSplitRoutes = function () {
+  var routes = this.splitRoutes || [];
+  routes.forEach(function (args) { run(IP, ['route', 'del'].concat(args)); });
+  this.splitRoutes = [];
+};
+
 Controller.prototype.installRoutes = function (serverIps) {
-  var self = this;
   this.cleanupPolicy();
-  if (run(IP, ['route', 'replace', 'default', 'dev', 'tobe0', 'table', '20']).status !== 0) { throw new Error('Не удалось создать маршрут VPN'); }
+  if (!this.policyRouting()) {
+    // No policy routing: the VPN by plain routes. The two halves of the
+    // address space through the tunnel (more specific than the TV's own
+    // default route, which stays as it is), the servers past it by the
+    // gateway; the home network keeps its own, more specific routes.
+    var gw = defaultRoute();
+    var added = [];
+    var add = function (args, message) {
+      var result = run(IP, ['route', 'replace'].concat(args));
+      if (result.status !== 0) { throw new Error(message + why(result)); }
+      added.push(args);
+    };
+    this.splitRoutes = added;
+    serverIps.forEach(function (serverIp) {
+      add(gw.via ? [serverIp + '/32', 'via', gw.via, 'dev', gw.dev] : [serverIp + '/32', 'dev', gw.dev], 'Не удалось сохранить маршрут сервера');
+    });
+    add(['0.0.0.0/1', 'dev', 'tobe0'], 'Не удалось включить VPN-маршрут');
+    add(['128.0.0.0/1', 'dev', 'tobe0'], 'Не удалось включить VPN-маршрут');
+    safeLog('Routes without policy routing (split default via ' + gw.dev + ')');
+    return;
+  }
+  var vpnRoute = run(IP, ['route', 'replace', 'default', 'dev', 'tobe0', 'table', '20']);
+  if (vpnRoute.status !== 0) { throw new Error('Не удалось создать маршрут VPN' + why(vpnRoute)); }
   this.lanRoutes().forEach(function (lan) {
-    if (run(IP, ['rule', 'add', 'to', lan, 'lookup', 'main', 'pref', '20010']).status !== 0) { throw new Error('Не удалось сохранить локальную сеть'); }
+    // The home network past the VPN: a nicety, not a reason to fail.
+    var result = run(IP, ['rule', 'add', 'to', lan, 'lookup', 'main', 'pref', '20010']);
+    if (result.status !== 0) { safeLog('LAN rule ' + lan + ' skipped' + why(result)); }
   });
   serverIps.forEach(function (serverIp) {
-    if (run(IP, ['rule', 'add', 'to', serverIp + '/32', 'lookup', 'main', 'pref', '20020']).status !== 0) { throw new Error('Не удалось сохранить маршрут сервера'); }
+    var result = run(IP, ['rule', 'add', 'to', serverIp + '/32', 'lookup', 'main', 'pref', '20020']);
+    if (result.status !== 0) { throw new Error('Не удалось сохранить маршрут сервера' + why(result)); }
   });
-  if (run(IP, ['rule', 'add', 'lookup', '20', 'pref', '20100']).status !== 0) { throw new Error('Не удалось включить VPN-маршрут'); }
+  var main = run(IP, ['rule', 'add', 'lookup', '20', 'pref', '20100']);
+  if (main.status !== 0) { throw new Error('Не удалось включить VPN-маршрут' + why(main)); }
 };
 
 Controller.prototype.pidAlive = function (pid) {

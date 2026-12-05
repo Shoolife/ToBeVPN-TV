@@ -1531,8 +1531,8 @@
   }
   function fitText(el, max, min) { var size = max; el.style.fontSize = size + 'px'; while (size > min && el.scrollWidth > el.clientWidth + 1) { size -= 1; el.style.fontSize = size + 'px'; } }
 
-  /* WhatsNewDialog.kt: the 1.0.35 highlights of the Android TV build. */
-  var whatsNew = [['i-memory', 'whats_new_xray_core_v1037']];
+  /* What is new on webOS in 1.0.38 (Android TV keeps its 1.0.37 list). */
+  var whatsNew = [['i-route', 'whats_new_webos_routes_v1038']];
   function showWhatsNew() {
     var items = ''; var i;
     for (i = 0; i < whatsNew.length; i += 1) { items += '<div class="wn-item"><span class="wn-item-icon"><svg><use xlink:href="#' + whatsNew[i][0] + '"></use></svg></span><span class="wn-item-copy"><b>' + escapeHtml(t(whatsNew[i][1] + '_title')) + '</b><span>' + escapeHtml(t(whatsNew[i][1] + '_desc')) + '</span></span></div>'; }

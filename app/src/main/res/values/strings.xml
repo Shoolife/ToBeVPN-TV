@@ -577,6 +577,8 @@
     <string name="whats_new_xray_core_v1034_desc">The connection core is updated with fixes and stability improvements from the new Xray release.</string>
     <string name="whats_new_xray_core_v1037_title">Xray core 26.11.9</string>
     <string name="whats_new_xray_core_v1037_desc">The connection core is updated with fixes and stability improvements from the new Xray release.</string>
+    <string name="whats_new_webos_routes_v1038_title">Connects on more TVs</string>
+    <string name="whats_new_webos_routes_v1038_desc">The VPN now starts on LG TVs that showed «Could not save the local network», and on TVs connected by cable.</string>
     <string name="whats_new_components_v1037_title">Updated components</string>
     <string name="whats_new_components_v1037_desc">The app is built on the latest Kotlin, Compose and other Android TV libraries.</string>
     <string name="server_probe_progress">Checked %1$d of %2$d</string>

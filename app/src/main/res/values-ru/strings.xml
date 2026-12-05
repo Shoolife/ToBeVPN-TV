@@ -585,6 +585,8 @@
     <string name="whats_new_xray_core_v1034_desc">Обновлено ядро подключения: исправления и улучшения стабильности из нового выпуска Xray.</string>
     <string name="whats_new_xray_core_v1037_title">Ядро Xray 26.11.9</string>
     <string name="whats_new_xray_core_v1037_desc">Обновлено ядро подключения: исправления и улучшения стабильности из нового выпуска Xray.</string>
+    <string name="whats_new_webos_routes_v1038_title">Подключение на большем числе телевизоров</string>
+    <string name="whats_new_webos_routes_v1038_desc">VPN теперь включается на телевизорах LG, где была ошибка «Не удалось сохранить локальную сеть», и на телевизорах, подключённых кабелем.</string>
     <string name="whats_new_components_v1037_title">Обновлённые компоненты</string>
     <string name="whats_new_components_v1037_desc">Приложение собрано на свежих версиях Kotlin, Compose и других библиотек Android TV.</string>
     <string name="server_probe_progress">Проверено %1$d из %2$d</string>
