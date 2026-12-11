@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +32,7 @@ import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -142,7 +145,7 @@ fun DevicesScreen(
         val titleSize = (18 * scale).sp
         val bodySize = (15 * scale).sp
         val metaSize = (13 * scale).sp
-        val counterSize = (30 * scale).sp
+        val counterSize = (19 * scale).sp
         val backCorner = (8 * scale).dp
         val borderWidth = (2 * scale).dp
         val headerButtonSize = (44 * scale).dp
@@ -219,6 +222,54 @@ fun DevicesScreen(
                     style = tightStyle,
                 )
                 Spacer(modifier = Modifier.weight(1f))
+                // Counter N/max, as a pill a little short of refresh
+                val devicesCount = state.currentCount ?: state.devices.size
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = (18 * scale).dp, vertical = (9 * scale).dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val counterText = if (state.maxDevices == 0) {
+                        devicesCount.toString()
+                    } else {
+                        "$devicesCount/${state.maxDevices}"
+                    }
+                    Box(contentAlignment = Alignment.Center) {
+                        // Keeps the pill's width while the figure is replaced by a placeholder.
+                        Text(
+                            text = counterText,
+                            fontSize = counterSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = VpnGreen,
+                            style = tightStyle,
+                            modifier = Modifier.alpha(if (state.isLoading) 0f else 1f),
+                        )
+                        if (state.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .padding(vertical = (1 * scale).dp)
+                                    .alpha(refreshPlaceholderAlpha)
+                                    .clip(RoundedCornerShape((6 * scale).dp))
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(smallGap))
+                    Text(
+                        text = if (state.maxDevices == 0) {
+                            stringResource(R.string.devices_count_unlimited)
+                        } else {
+                            stringResource(R.string.devices_count)
+                        },
+                        fontSize = counterSize,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = tightStyle,
+                    )
+                }
+                Spacer(modifier = Modifier.width((32 * scale).dp))
                 TvHeaderIconButton(
                     onClick = {
                         if (!state.isLoading) viewModel.refresh()
@@ -242,37 +293,6 @@ fun DevicesScreen(
                         size = headerIconSize,
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(gap))
-
-            val devicesCount = state.currentCount ?: state.devices.size
-
-            // Counter N/max
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = if (state.maxDevices == 0) {
-                        devicesCount.toString()
-                    } else {
-                        "$devicesCount/${state.maxDevices}"
-                    },
-                    fontSize = counterSize,
-                    fontWeight = FontWeight.Bold,
-                    color = VpnGreen,
-                    style = tightStyle,
-                )
-                Spacer(modifier = Modifier.width(smallGap))
-                Text(
-                    text = if (state.maxDevices == 0) {
-                        stringResource(R.string.devices_count_unlimited)
-                    } else {
-                        stringResource(R.string.devices_count)
-                    },
-                    fontSize = bodySize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = (3 * scale).dp),
-                    style = tightStyle,
-                )
             }
 
             state.errorMessage?.let { msg ->
@@ -325,18 +345,26 @@ fun DevicesScreen(
             Spacer(modifier = Modifier.height(smallGap))
             when {
                 state.isLoading -> {
-                    repeat(otherDevices.size.coerceIn(2, 3)) { index ->
-                        DeviceLoadingCard(
-                            alpha = refreshPlaceholderAlpha,
-                            isCurrent = false,
-                            scale = scale,
-                            cardCorner = cardCorner,
-                            cardPad = cardPad,
-                            deviceIconSize = deviceIconSize,
-                        )
-                        if (index < otherDevices.size.coerceIn(2, 3) - 1) {
-                            Spacer(modifier = Modifier.height(cardSpacing))
+                    val placeholders = otherDevices.size.coerceIn(2, 4).let { it + it % 2 }
+                    (0 until placeholders).chunked(2).forEach { _ ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+                        ) {
+                            repeat(2) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    DeviceLoadingCard(
+                                        alpha = refreshPlaceholderAlpha,
+                                        isCurrent = false,
+                                        scale = scale,
+                                        cardCorner = cardCorner,
+                                        cardPad = cardPad,
+                                        deviceIconSize = deviceIconSize,
+                                    )
+                                }
+                            }
                         }
+                        Spacer(modifier = Modifier.height(cardSpacing))
                     }
                 }
                 otherDevices.isEmpty() -> {
@@ -348,36 +376,52 @@ fun DevicesScreen(
                     )
                 }
                 else -> {
-                    otherDevices.forEachIndexed { index, device ->
-                        val focusRequester = deviceFocusRequesters.getValue(device.deviceId)
-                        DeviceCard(
-                            device = device,
-                            isCurrent = false,
-                            busy = state.busyDeviceId == device.deviceId ||
-                                (pendingDisconnect?.deviceId == device.deviceId && state.isLoading),
-                            onDisconnect = {
-                                if (!state.isLoading && state.busyDeviceId == null) {
-                                    pendingDisconnect = PendingDeviceFocus(device.deviceId, index)
-                                    disconnectRefreshObserved = false
-                                    viewModel.disconnectDevice(device.deviceId)
+                    val lastIndex = otherDevices.lastIndex
+                    fun requesterAt(i: Int) = otherDevices.getOrNull(i)?.let { deviceFocusRequesters[it.deviceId] }
+                    otherDevices.withIndex().chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+                        ) {
+                            rowItems.forEach { (index, device) ->
+                                val focusRequester = deviceFocusRequesters.getValue(device.deviceId)
+                                val column = index % 2
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    DeviceCard(
+                                        device = device,
+                                        isCurrent = false,
+                                        busy = state.busyDeviceId == device.deviceId ||
+                                            (pendingDisconnect?.deviceId == device.deviceId && state.isLoading),
+                                        onDisconnect = {
+                                            if (!state.isLoading && state.busyDeviceId == null) {
+                                                pendingDisconnect = PendingDeviceFocus(device.deviceId, index)
+                                                disconnectRefreshObserved = false
+                                                viewModel.disconnectDevice(device.deviceId)
+                                            }
+                                        },
+                                        focusRequester = focusRequester,
+                                        upFocusRequester = requesterAt(index - 2) ?: refreshFocusRequester,
+                                        // The last row may hold one card: from its neighbour above, down goes to it.
+                                        downFocusRequester = requesterAt(index + 2)
+                                            ?: if (index / 2 < lastIndex / 2) requesterAt(lastIndex) else null,
+                                        leftFocusRequester = if (column == 1) requesterAt(index - 1) else null,
+                                        rightFocusRequester = if (column == 0) requesterAt(index + 1) else null,
+                                        modifier = Modifier.fillMaxHeight(),
+                                        scale = scale,
+                                        cardCorner = cardCorner,
+                                        cardPad = cardPad,
+                                        bodySize = bodySize,
+                                        metaSize = metaSize,
+                                        deviceIconSize = deviceIconSize,
+                                        borderWidth = borderWidth,
+                                        tightStyle = tightStyle,
+                                    )
                                 }
-                            },
-                            focusRequester = focusRequester,
-                            upFocusRequester = otherDevices.getOrNull(index - 1)
-                                ?.let { deviceFocusRequesters[it.deviceId] }
-                                ?: refreshFocusRequester,
-                            downFocusRequester = otherDevices.getOrNull(index + 1)
-                                ?.let { deviceFocusRequesters[it.deviceId] }
-                                ?: refreshFocusRequester,
-                            scale = scale,
-                            cardCorner = cardCorner,
-                            cardPad = cardPad,
-                            bodySize = bodySize,
-                            metaSize = metaSize,
-                            deviceIconSize = deviceIconSize,
-                            borderWidth = borderWidth,
-                            tightStyle = tightStyle,
-                        )
+                            }
+                            if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
+                        }
                         Spacer(modifier = Modifier.height(cardSpacing))
                     }
                 }
@@ -441,7 +485,7 @@ private fun DeviceLoadingCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.48f)
-                        .height((17 * scale).dp)
+                        .height((15 * scale).dp)
                         .clip(RoundedCornerShape((6 * scale).dp))
                         .background(placeholderColor),
                 )
@@ -457,7 +501,7 @@ private fun DeviceLoadingCard(
             Box(
                 modifier = Modifier
                     .width((if (isCurrent) 74 else 104).times(scale).dp)
-                    .height((if (isCurrent) 15 else 34).times(scale).dp)
+                    .height((if (isCurrent) 15 else 45).times(scale).dp)
                     .clip(RoundedCornerShape((10 * scale).dp))
                     .background(placeholderColor),
             )
@@ -571,6 +615,9 @@ private fun DeviceCard(
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
+    leftFocusRequester: FocusRequester? = null,
+    rightFocusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier,
     scale: Float,
     cardCorner: androidx.compose.ui.unit.Dp,
     cardPad: androidx.compose.ui.unit.Dp,
@@ -581,14 +628,16 @@ private fun DeviceCard(
     tightStyle: TextStyle,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cardCorner),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
         ),
     ) {
         Row(
-            modifier = Modifier.padding(cardPad),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(cardPad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -602,6 +651,8 @@ private fun DeviceCard(
                 Text(
                     text = deviceTitle(device),
                     fontSize = bodySize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     style = tightStyle,
@@ -640,6 +691,8 @@ private fun DeviceCard(
                         .focusProperties {
                             if (upFocusRequester != null) up = upFocusRequester
                             if (downFocusRequester != null) down = downFocusRequester
+                            if (leftFocusRequester != null) left = leftFocusRequester
+                            if (rightFocusRequester != null) right = rightFocusRequester
                         }
                         .onFocusChanged { focused = it.isFocused },
                     shape = shape,

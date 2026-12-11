@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +36,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,6 +85,8 @@ private const val HOLD_MS = 2400L
 private const val PHONE_ICON_BOX_DP = 240f
 private const val ICON_SCALE = 1.21f
 private const val EXIT_MS = 450
+private const val GLOBE_IN_MS = 900
+private const val SHIELD_SWAY_MS = 1500
 
 
 @Composable
@@ -88,6 +95,8 @@ fun SplashScreen(
     onFinished: () -> Unit,
 ) {
     val isDarkTheme = darkTheme
+    // New Year: the shield in a snow globe, light snow falling round it.
+    val newYear = remember { com.tobevpn.tv.newyear.NewYear.state.value.active }
     val backgroundColor = if (isDarkTheme) DarkBg else LightBg
     val titleColor = if (isDarkTheme) DarkTitle else LightTitle
     val taglineColor = if (isDarkTheme) DarkTagline else LightTagline
@@ -100,6 +109,12 @@ fun SplashScreen(
     val textAlpha = remember { Animatable(0f) }
     val textOffset = remember { Animatable(20f) }
     val screenAlpha = remember { Animatable(1f) }
+    // The globe is shaken as it appears (it rocks on its base), and the
+    // shield in it lags behind and sways on after it.
+    val globeTilt = remember { Animatable(0f) }
+    val globeScale = remember { Animatable(if (newYear) 0.9f else 1f) }
+    val globeAlpha = remember { Animatable(if (newYear) 0f else 1f) }
+    val shieldSway = remember { Animatable(0f) }
 
     val glowPulse by rememberInfiniteTransition(label = "glow").animateFloat(
         initialValue = 0.3f,
@@ -114,6 +129,37 @@ fun SplashScreen(
     LaunchedEffect(Unit) {
         try {
             coroutineScope {
+                if (newYear) {
+                    launch {
+                        globeTilt.animateTo(0f, keyframes {
+                            durationMillis = GLOBE_IN_MS
+                            0f at 0
+                            -4f at (GLOBE_IN_MS * 0.35f).toInt()
+                            3f at (GLOBE_IN_MS * 0.55f).toInt()
+                            -1.5f at (GLOBE_IN_MS * 0.75f).toInt()
+                        })
+                    }
+                    launch {
+                        globeScale.animateTo(1f, keyframes {
+                            durationMillis = GLOBE_IN_MS
+                            0.9f at 0
+                            1.02f at (GLOBE_IN_MS * 0.35f).toInt()
+                            1f at (GLOBE_IN_MS * 0.55f).toInt()
+                        })
+                    }
+                    launch { globeAlpha.animateTo(1f, tween((GLOBE_IN_MS * 0.35f).toInt())) }
+                    launch {
+                        delay(150)
+                        shieldSway.animateTo(0f, keyframes {
+                            durationMillis = SHIELD_SWAY_MS
+                            0f at 0
+                            5f at (SHIELD_SWAY_MS * 0.25f).toInt()
+                            -4f at (SHIELD_SWAY_MS * 0.45f).toInt()
+                            2.5f at (SHIELD_SWAY_MS * 0.65f).toInt()
+                            -1f at (SHIELD_SWAY_MS * 0.82f).toInt()
+                        })
+                    }
+                }
                 launch { shieldScale.animateTo(1f, tween(SHIELD_SCALE_MS, easing = FastOutSlowInEasing)) }
                 launch { shieldAlpha.animateTo(1f, tween(SHIELD_FADE_MS, easing = FastOutSlowInEasing)) }
                 launch {
@@ -156,25 +202,56 @@ fun SplashScreen(
         // little larger than it.
         val k = base.value / PHONE_ICON_BOX_DP
         val iconBox = base * ICON_SCALE
+        if (newYear) com.tobevpn.tv.newyear.NewYearSnow(light = !isDarkTheme)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.size(iconBox), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .size(iconBox)
+                    .graphicsLayer {
+                        if (newYear) {
+                            rotationZ = globeTilt.value
+                            scaleX = globeScale.value
+                            scaleY = globeScale.value
+                            alpha = globeAlpha.value
+                            transformOrigin = TransformOrigin(0.5f, 1.18f)
+                            // No offscreen buffer for the fade: it would cut off the globe's base.
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { if (newYear) alpha = 0.6f }) {
                     drawBrandGlow(glowColor, glowPulse)
                 }
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = shieldScale.value
-                            scaleY = shieldScale.value
+                            val inGlobe = if (newYear) 0.8f else 1f
+                            scaleX = shieldScale.value * inGlobe
+                            scaleY = shieldScale.value * inGlobe
                             alpha = shieldAlpha.value
+                            if (newYear) {
+                                translationY = -(iconBox * (40f / 300f)).toPx()
+                                rotationZ = shieldSway.value
+                                transformOrigin = TransformOrigin(0.5f, 0.85f)
+                            }
                         },
                 ) {
                     drawBrandIcon(chevronShift.value, chevronAlpha.value)
                 }
+                if (newYear) {
+                    com.tobevpn.tv.newyear.SnowGlobeOverlay(
+                        light = !isDarkTheme,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(y = iconBox * (20f / 300f))
+                            .requiredSize(iconBox, iconBox * (com.tobevpn.tv.newyear.GLOBE_H / com.tobevpn.tv.newyear.GLOBE_W)),
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height((20 * k).dp))
+            Spacer(modifier = Modifier.height((20 * k).dp + if (newYear) iconBox * (60f / 300f) else 0.dp))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

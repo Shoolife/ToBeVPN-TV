@@ -58,7 +58,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -77,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.tobevpn.tv.newyear.newYearLogoHat
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -403,6 +404,8 @@ internal fun DiagnosticUnlockLogo(
     Surface(
         modifier = modifier
             .size(size)
+            // New Year: the fur hat, over the round clip (the picture sits 5 dp in).
+            .newYearLogoHat(inset = 5.dp)
             .focusRequester(focusRequester)
             .onFocusChanged {
                 focused = it.isFocused

@@ -109,6 +109,13 @@ interface BotApi {
         @Query("offset") offset: Int = 0,
     ): ApiResponse<ReferralsDto>
 
+    // The year's summary (from 1 January, UTC) — the account from the session
+    // (linked to Telegram, else 403).
+    @GET("api/user/stats/yearly")
+    suspend fun getYearlyStats(
+        @Query("year") year: Int? = null,
+    ): retrofit2.Response<ApiResponse<com.tobevpn.tv.data.remote.dto.YearlyStatsDto>>
+
     @POST("api/device/referrer")
     suspend fun setReferrer(
         @Body request: SetReferrerRequestDto,

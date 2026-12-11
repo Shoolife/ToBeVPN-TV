@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -88,6 +89,39 @@ fun rememberVerticalScrollCueState(
                 last.index < info.totalItemsCount - 1 -> 1f
                 else -> edgeFraction(
                     (last.offset + last.size + info.afterContentPadding - info.viewportEndOffset)
+                        .toFloat(),
+                    fadePx,
+                )
+            }
+        }
+    }
+    return VerticalScrollCueState(top, bottom)
+}
+
+@Composable
+fun rememberVerticalScrollCueState(
+    state: LazyGridState,
+    fadeLength: Dp,
+): VerticalScrollCueState {
+    val fadePx = with(LocalDensity.current) { fadeLength.toPx() }
+    val top by remember(state, fadePx) {
+        derivedStateOf {
+            when {
+                !state.canScrollBackward -> 0f
+                state.firstVisibleItemIndex > 1 -> 1f
+                else -> edgeFraction(state.firstVisibleItemScrollOffset.toFloat(), fadePx)
+            }
+        }
+    }
+    val bottom by remember(state, fadePx) {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val last = info.visibleItemsInfo.maxByOrNull { it.offset.y + it.size.height }
+            when {
+                !state.canScrollForward || last == null -> 0f
+                info.visibleItemsInfo.last().index < info.totalItemsCount - 1 -> 1f
+                else -> edgeFraction(
+                    (last.offset.y + last.size.height + info.afterContentPadding - info.viewportEndOffset)
                         .toFloat(),
                     fadePx,
                 )

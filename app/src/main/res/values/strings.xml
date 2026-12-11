@@ -605,4 +605,123 @@
     <string name="traffic_exhausted">Traffic used up</string>
     <string name="traffic_exhausted_reset">Used up, resets %1$s</string>
     <string name="traffic_reset_hint">Date and time when your used traffic resets</string>
+    <string name="newyear_decor_title">New Year decor</string>
+    <string name="newyear_decor_hint">Snow, frost on the cards and a festive splash — from 1 December to 14 January</string>
+    <string name="newyear_decor_on">On</string>
+    <string name="newyear_decor_off">Off</string>
+    <plurals name="newyear_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="santa_workshop_title">Santa\'s workshop</string>
+    <string name="santa_workshop_ready">Presents for ToBeVPN users are %1$d%% ready</string>
+    <string name="santa_workshop_text">Santa is already wrapping the presents. Look in here at the New Year: a surprise will be waiting for you.</string>
+    <string name="santa_workshop_thief">Don\'t let your presents be stolen! The thief goes after anyone online without protection. With ToBeVPN on he can\'t make you out: encrypted traffic looks to him like nothing but a snowstorm.</string>
+    <string name="santa_workshop_close">Can\'t wait</string>
+    <string name="year_summary_chip">%d recap</string>
+    <string name="year_summary_no_account">Sign in with Telegram to see your year with ToBeVPN</string>
+    <string name="year_summary_failed">Could not load your year. Check the connection and try again</string>
+    <string name="year_summary_retry">Try again</string>
+    <string name="year_summary_intro_title">Your year with ToBeVPN</string>
+    <string name="year_summary_intro_note">Swipe to see what it was like</string>
+    <plurals name="year_summary_days">
+        <item quantity="one">day together</item>
+        <item quantity="other">days together</item>
+    </plurals>
+    <string name="year_summary_since">With us since %s</string>
+    <string name="year_summary_traffic_mb">MB through ToBeVPN</string>
+    <string name="year_summary_traffic_gb">GB through ToBeVPN</string>
+    <string name="year_summary_traffic_note">All the time you have been with us</string>
+    <plurals name="year_summary_paid">
+        <item quantity="one">subscription bought or renewed</item>
+        <item quantity="other">subscriptions bought or renewed</item>
+    </plurals>
+    <string name="year_summary_paid_note">Thank you for supporting the service</string>
+    <plurals name="year_summary_invited">
+        <item quantity="one">friend invited</item>
+        <item quantity="other">friends invited</item>
+    </plurals>
+    <string name="year_summary_rank">#%d among everyone who invited friends</string>
+    <plurals name="year_summary_bonus_days">
+        <item quantity="one">You got +%d day for inviting friends</item>
+        <item quantity="other">You got +%d days for inviting friends</item>
+    </plurals>
+    <plurals name="year_summary_promocodes">
+        <item quantity="one">%d promo code applied</item>
+        <item quantity="other">%d promo codes applied</item>
+    </plurals>
+    <plurals name="year_summary_tasks">
+        <item quantity="one">%d task completed</item>
+        <item quantity="other">%d tasks completed</item>
+    </plurals>
+    <string name="year_summary_thanks">Thank you for being with us in %d!</string>
+    <string name="year_summary_happy_new_year">Happy New Year!</string>
+    <string name="year_summary_copy">Copy</string>
+    <string name="year_summary_next">Next</string>
+    <string name="year_summary_done">Done</string>
+    <string name="year_summary_speed_title">Mbit/s — your fastest speed test</string>
+    <plurals name="year_summary_speed_tests">
+        <item quantity="one">%d speed test this year</item>
+        <item quantity="other">%d speed tests this year</item>
+    </plurals>
+    <string name="year_summary_best_ping">Best ping: %d ms</string>
+    <string name="year_summary_secrets_title">of %d New Year secrets found</string>
+    <plurals name="year_summary_films">
+        <item quantity="one">About %d film in HD</item>
+        <item quantity="other">About %d films in HD</item>
+    </plurals>
+    <plurals name="year_summary_songs">
+        <item quantity="one">About %d song</item>
+        <item quantity="other">About %d songs</item>
+    </plurals>
+    <string name="year_summary_title_heading">Your title of %d</string>
+    <string name="year_summary_title_secrets">Secret Hunter</string>
+    <string name="year_summary_title_secrets_why">You found every New Year secret</string>
+    <string name="year_summary_title_friends">Life of the Party</string>
+    <string name="year_summary_title_friends_why">Friends came to ToBeVPN thanks to you</string>
+    <string name="year_summary_title_marathon">Marathoner</string>
+    <string name="year_summary_title_marathon_why">Hundreds of gigabytes went through ToBeVPN</string>
+    <string name="year_summary_title_veteran">Old Friend</string>
+    <string name="year_summary_title_veteran_why">More than a year with ToBeVPN</string>
+    <string name="year_summary_title_supporter">Pillar of the Service</string>
+    <string name="year_summary_title_supporter_why">You supported ToBeVPN more than once</string>
+    <string name="year_summary_title_speed">Speed Demon</string>
+    <string name="year_summary_title_speed_why">Your speed was always under control</string>
+    <string name="year_summary_title_keeper">Keeper of Privacy</string>
+    <string name="year_summary_title_keeper_why">Your internet was protected all year</string>
+    <string name="year_summary_invite">🎁 Invite a friend</string>
+    <string name="year_summary_intro_title_named">%s, your year with ToBeVPN</string>
+    <string name="year_summary_quiz_traffic_gb">How many gigabytes do you think went through ToBeVPN?</string>
+    <string name="year_summary_quiz_traffic_mb">How many megabytes do you think went through ToBeVPN?</string>
+    <string name="year_summary_quiz_right">Spot on! 🎯</string>
+    <string name="year_summary_quiz_wrong">Close! Here is the real figure</string>
+    <string name="year_summary_letter_title">A word from the team</string>
+    <string name="year_summary_letter_text">Thank you for choosing ToBeVPN. All year we worked to make it faster and simpler — on phones, computers, TVs and even routers — so that your internet just works, wherever you are.\n\nIn the new year there will be more of it. We are close by.</string>
+    <string name="year_summary_letter_sign">— The ToBeVPN team ❤️</string>
+    <string name="year_summary_gift_title">Your New Year gift</string>
+    <string name="year_summary_gift_text">We have prepared a little something for you to start the new year with</string>
+    <string name="year_summary_gift_activate">Activate the New Year gift</string>
+    <string name="year_summary_gift_soon">Very soon you will be able to get the gift right here 🎄</string>
+    <string name="year_summary_gift_close">Close</string>
+    <string name="year_summary_traffic_top">You are in the top %d%% by traffic</string>
+    <string name="year_summary_gift_until">Valid until %s</string>
+    <string name="year_summary_gift_done">The gift is activated! 🎉</string>
+    <string name="year_summary_gift_received">Received ✓</string>
+    <string name="year_summary_gift_invalid">This gift is no longer available</string>
+    <string name="year_summary_gift_failed">Could not activate. Check the connection and try again</string>
+    <string name="newyear_countdown_long">%s to the New Year</string>
+    <string name="year_summary_chip_long">Your %d recap</string>
+    <string name="year_summary_tv_hint">◀ ▶ to turn · Back to close</string>
+    <string name="year_summary_invite_qr">Point a phone camera here to send a friend your link</string>
+    <string name="buy_plan_short">Buy for %1$s</string>
+    <string name="renew_plan_short">Renew for %1$s</string>
+    <string name="change_plan_short">Switch for %1$s</string>
+    <string name="whats_new_newyear_decor_v1039_title">New Year decor</string>
+    <string name="whats_new_newyear_decor_v1039_desc">Snow on the home screen, frost on the cards, a snow globe on the splash screen and a hat on the logo. On by itself from 1 December to 14 January; it can be turned off in Settings.</string>
+    <string name="whats_new_workshop_v1039_title">Santa\'s workshop</string>
+    <string name="whats_new_workshop_v1039_desc">Select the New Year countdown on the home screen: Santa is already wrapping presents, and a surprise awaits you at New Year.</string>
+    <string name="whats_new_year_summary_v1039_title">Your year with ToBeVPN</string>
+    <string name="whats_new_year_summary_v1039_desc">From 1 to 14 January: the year in review — days together, traffic, invited friends, your title of the year and a New Year gift.</string>
+    <string name="whats_new_two_columns_v1039_title">Made for the big screen</string>
+    <string name="whats_new_two_columns_v1039_desc">Devices, VPN apps, support, statistics and speed history are laid out in two columns, and diagnostics have a Settings page of their own.</string>
 </resources>

@@ -44,7 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -315,6 +315,13 @@ fun SubscriptionScreen(
             else -> stringResource(R.string.subscription_buy_in_telegram)
         }
 
+        val primaryButtonShortLabel = when {
+            selectedPlan == null -> null
+            isRenewal -> stringResource(R.string.renew_plan_short, selectedPlan.priceDisplay)
+            isPaidAccount && selectedTariff != null -> stringResource(R.string.change_plan_short, selectedPlan.priceDisplay)
+            else -> stringResource(R.string.buy_plan_short, selectedPlan.priceDisplay)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -560,7 +567,10 @@ fun SubscriptionScreen(
                     )
 
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        // Never past the space left under the current plan.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false),
                         shape = RoundedCornerShape(cardCorner),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -643,6 +653,7 @@ fun SubscriptionScreen(
                                         Spacer(modifier = Modifier.height(cardGap))
                                         SubscriptionActionButton(
                                             text = primaryButtonLabel,
+                                            shortText = primaryButtonShortLabel,
                                             onClick = {
                                                 if (qrUrl != null) {
                                                     showQr = true
@@ -663,13 +674,17 @@ fun SubscriptionScreen(
                                             tightStyle = tightStyle,
                                         )
 
-                                        Spacer(modifier = Modifier.height(cardGap))
-                                        Text(
-                                            text = stringResource(R.string.subscription_sync_hint),
-                                            fontSize = labelSize,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = tightStyle,
-                                        )
+                                        // A long plan name wraps the button to two
+                                        // lines: then the hint goes rather than being cut.
+                                        FitOrHide {
+                                            Text(
+                                                text = stringResource(R.string.subscription_sync_hint),
+                                                fontSize = labelSize,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = tightStyle,
+                                                modifier = Modifier.padding(top = cardGap),
+                                            )
+                                        }
                                     } else {
                                         // Where external payment is not allowed, explain why
                                         // there is no button, naming the Google Play country.
@@ -1074,6 +1089,8 @@ private fun PurchaseQrOverlay(
 @Composable
 private fun SubscriptionActionButton(
     text: String,
+    /** Said instead when [text] would take two lines (the plan's name is on the card anyway). */
+    shortText: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leftFocusRequester: FocusRequester? = null,
@@ -1115,12 +1132,25 @@ private fun SubscriptionActionButton(
             contentPadding = padding,
             colors = ButtonDefaults.buttonColors(),
         ) {
-            Text(
-                text = withSmallerEmoji(text),
-                fontSize = textSize,
-                fontWeight = textWeight,
-                style = tightStyle,
-            )
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                contentAlignment = Alignment.Center,
+            ) {
+                val oneLine = remember(text, maxWidth, textSize) {
+                    shortText == null || measurer.measure(
+                        withSmallerEmoji(text),
+                        style = tightStyle.copy(fontSize = textSize, fontWeight = textWeight),
+                        maxLines = 1,
+                        softWrap = false,
+                    ).size.width <= constraints.maxWidth
+                }
+                Text(
+                    text = withSmallerEmoji(if (oneLine) text else shortText!!),
+                    fontSize = textSize,
+                    fontWeight = textWeight,
+                    style = tightStyle,
+                )
+            }
         }
     }
 }
@@ -1707,4 +1737,22 @@ private fun formatDate(epochMillis: Long): String {
     val sdf = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
     sdf.timeZone = TimeZone.getDefault()
     return sdf.format(Date(epochMillis))
+}
+
+/** Shows [content] only if it fits whole in the height it is given; else nothing (and no space). */
+@Composable
+private fun FitOrHide(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content = content) { measurables, constraints ->
+        val placeables = measurables.map {
+            it.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        }
+        val height = placeables.maxOfOrNull { it.height } ?: 0
+        if (height > constraints.maxHeight) {
+            layout(0, 0) {}
+        } else {
+            layout(placeables.maxOfOrNull { it.width } ?: 0, height) {
+                placeables.forEach { it.place(0, 0) }
+            }
+        }
+    }
 }

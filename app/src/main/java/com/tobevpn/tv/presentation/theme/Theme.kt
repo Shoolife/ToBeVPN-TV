@@ -19,6 +19,16 @@ private val TvDarkColorScheme = darkColorScheme(
     onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB0B0B5),
     primaryContainer = TvCardBg,
     onPrimaryContainer = androidx.compose.ui.graphics.Color.White,
+    // Neutral greys: left unset, Material's defaults are purple-tinted
+    // (the speed test's history chip, the statistics cards).
+    surfaceContainerLowest = Color(0xFF141416),
+    surfaceContainerLow = TvSurface,
+    surfaceContainer = TvCardBg,
+    surfaceContainerHigh = TvSurfaceVariant,
+    surfaceContainerHighest = Color(0xFF2A2A2C),
+    outline = Color(0xFF6E6E73),
+    outlineVariant = Color(0xFF3A3A3D),
+    surfaceTint = Color.Transparent,
 )
 
 private val TvLightColorScheme = lightColorScheme(

@@ -28,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SupportAgent
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -166,20 +166,38 @@ fun SupportScreen(
                         )
                         .verticalScroll(scrollState)
                         .padding(horizontal = (4 * scale).dp),
-                    verticalArrangement = Arrangement.spacedBy((9 * scale).dp),
                 ) {
-                    tvFaqs.forEachIndexed { index, faq ->
-                        TvFaqCard(
-                            faq = faq,
-                            expanded = expandedIndex == index,
-                            onToggle = {
-                                expandedIndex = if (expandedIndex == index) null else index
-                            },
-                            modifier = if (index == 0) {
-                                Modifier.focusRequester(firstFaqFocus)
-                            } else Modifier,
-                            fontSize = bodySize,
-                        )
+                    // Two columns: the first half of the questions on the left, the rest on
+                    // the right; a card opens within its own column.
+                    val columns = tvFaqs.withIndex().toList().let { all ->
+                        val half = (all.size + 1) / 2
+                        listOf(all.take(half), all.drop(half))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        columns.forEach { items ->
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy((9 * scale).dp),
+                            ) {
+                                items.forEach { (index, faq) ->
+                                    TvFaqCard(
+                                        faq = faq,
+                                        expanded = expandedIndex == index,
+                                        onToggle = {
+                                            expandedIndex = if (expandedIndex == index) null else index
+                                        },
+                                        modifier = if (index == 0) {
+                                            Modifier.focusRequester(firstFaqFocus)
+                                        } else Modifier,
+                                        fontSize = bodySize,
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(Modifier.height(6.dp))
                 }

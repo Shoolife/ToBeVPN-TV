@@ -47,7 +47,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
@@ -141,6 +142,10 @@ fun MainScreen(
     val subscriptionReminderSnooze by
         viewModel.subscriptionReminderSnooze.collectAsStateWithLifecycle()
     var showBlockedDialog by remember { mutableStateOf(false) }
+    val newYear by com.tobevpn.tv.newyear.NewYear.state.collectAsStateWithLifecycle()
+    var showWorkshop by remember { mutableStateOf(false) }
+    val newYearChipFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var showYearSummary by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
 
     // Re-sync on every resume (e.g. after payment in Telegram)
@@ -213,6 +218,13 @@ fun MainScreen(
         val bodySize = (14 * scale).sp
         val labelSize = (12 * scale).sp
         val statValueSize = (22 * scale).sp
+
+        // Behind the cards, so the snow never crosses the text.
+        if (newYear.active) {
+            com.tobevpn.tv.newyear.NewYearSnow(
+                light = MaterialTheme.colorScheme.background.luminance() > 0.5f,
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -302,6 +314,18 @@ fun MainScreen(
                     .padding(vertical = screenPadding),
                 verticalArrangement = Arrangement.Center,
             ) {
+
+            if (newYear.active) {
+                com.tobevpn.tv.newyear.NewYearChip(
+                    scale = scale,
+                    onOpenWorkshop = { showWorkshop = true },
+                    onOpenSummary = { showYearSummary = true },
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .focusRequester(newYearChipFocus),
+                )
+                Spacer(modifier = Modifier.height(cardGap))
+            }
 
             TrafficCard(
                 usageInfo = usageInfo,
@@ -439,6 +463,14 @@ fun MainScreen(
         }
     }
 
+        com.tobevpn.tv.newyear.SantaWorkshopOverlay(
+            visible = showWorkshop,
+            onDismiss = {
+                showWorkshop = false
+                runCatching { newYearChipFocus.requestFocus() }
+            },
+        )
+
         StoppedBySystemPopup(
             visible = (connectionState as? ConnectionState.Error)?.stoppedBySystem == true,
             scale = scale,
@@ -452,6 +484,9 @@ fun MainScreen(
 
     if (showBlockedDialog) {
         BlockedDialog(onDismiss = { showBlockedDialog = false })
+    }
+    if (showYearSummary) {
+        com.tobevpn.tv.newyear.YearSummaryOverlay(onDismiss = { showYearSummary = false })
     }
 }
 

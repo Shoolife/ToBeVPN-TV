@@ -29,7 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -144,12 +144,17 @@ fun SettingsScreen(
     val pingTimeoutIncreaseFocusRequester = remember { FocusRequester() }
     val darkThemeFocusRequester = remember { FocusRequester() }
     val lightThemeFocusRequester = remember { FocusRequester() }
+    val newYearOnFocusRequester = remember { FocusRequester() }
+    val newYearOffFocusRequester = remember { FocusRequester() }
+    // The New Year decor's switch: only during the holidays (debug builds: always).
+    val newYearCard = remember { com.tobevpn.tv.newyear.NewYear.inWindow() }
+    val newYearState by com.tobevpn.tv.newyear.NewYear.state.collectAsStateWithLifecycle()
     val supportFocusRequester = remember { FocusRequester() }
     val devicesFocusRequester = remember { FocusRequester() }
     val appFilterFocusRequester = remember { FocusRequester() }
     val referralsFocusRequester = remember { FocusRequester() }
     val promocodesFocusRequester = remember { FocusRequester() }
-    val pageFocusRequesters = remember { List(3) { FocusRequester() } }
+    val pageFocusRequesters = remember { List(4) { FocusRequester() } }
     var dialogReturnFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
     var initialFocusApplied by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -250,6 +255,12 @@ fun SettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // The diagnostics' page goes with the diagnostics (turned off elsewhere,
+    // or the page remembered from before).
+    LaunchedEffect(diagnosticState.debugModeEnabled) {
+        if (!diagnosticState.debugModeEnabled && settingsPage == DIAGNOSTICS_PAGE) settingsPage = 0
+    }
+
     LaunchedEffect(settingsPage, keepPageIndicatorFocus) {
         if (keepPageIndicatorFocus) {
             withFrameNanos { }
@@ -334,11 +345,13 @@ fun SettingsScreen(
                             down = when (settingsPage) {
                                 0 -> logoutFocusRequester
                                 1 -> appFilterFocusRequester
+                                DIAGNOSTICS_PAGE -> diagnosticInfoFocusRequester
                                 else -> promocodesFocusRequester
                             }
                             right = when (settingsPage) {
                                 0 -> diagnosticLogoFocusRequester
                                 1 -> referralsFocusRequester
+                                DIAGNOSTICS_PAGE -> diagnosticInfoFocusRequester
                                 else -> darkThemeFocusRequester
                             }
                         },
@@ -673,6 +686,56 @@ fun SettingsScreen(
                         firstPageIndicatorFocusRequester = pageFocusRequesters[0],
                         thirdPageIndicatorFocusRequester = pageFocusRequesters[2],
                     )
+                } else if (page == DIAGNOSTICS_PAGE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            DiagnosticCard(
+                                state = diagnosticState,
+                                bodySize = bodySize,
+                                cardPadding = cardPad,
+                                compactLogSpacing = true,
+                                onToggleCollection = diagnosticViewModel::toggleCollection,
+                                onHistory = {
+                                    dialogReturnFocusRequester = diagnosticHistoryFocusRequester
+                                    showDiagnosticHistory = true
+                                    diagnosticViewModel.loadHistory()
+                                },
+                                onInfo = {
+                                    dialogReturnFocusRequester = diagnosticInfoFocusRequester
+                                    showDiagnosticInfo = true
+                                },
+                                infoButtonModifier = Modifier
+                                    .focusRequester(diagnosticInfoFocusRequester)
+                                    .focusProperties {
+                                        up = backFocusRequester
+                                        down = diagnosticStartFocusRequester
+                                        left = FocusRequester.Cancel
+                                        right = FocusRequester.Cancel
+                                    },
+                                startButtonModifier = Modifier
+                                    .focusRequester(diagnosticStartFocusRequester)
+                                    .focusProperties {
+                                        up = diagnosticInfoFocusRequester
+                                        down = pageFocusRequesters[DIAGNOSTICS_PAGE]
+                                        left = FocusRequester.Cancel
+                                        right = diagnosticHistoryFocusRequester
+                                    },
+                                historyButtonModifier = Modifier
+                                    .focusRequester(diagnosticHistoryFocusRequester)
+                                    .focusProperties {
+                                        up = diagnosticInfoFocusRequester
+                                        down = pageFocusRequesters[DIAGNOSTICS_PAGE]
+                                        left = diagnosticStartFocusRequester
+                                        right = FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(cardSpacing))
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 } else {
                     SettingsMorePage(
                         showDevices = authState is AuthState.Authenticated,
@@ -696,26 +759,17 @@ fun SettingsScreen(
                         backFocusRequester = backFocusRequester,
                         promocodesFocusRequester = promocodesFocusRequester,
                         devicesFocusRequester = devicesFocusRequester,
-                        diagnosticInfoFocusRequester = diagnosticInfoFocusRequester,
-                        diagnosticStartFocusRequester = diagnosticStartFocusRequester,
-                        diagnosticHistoryFocusRequester = diagnosticHistoryFocusRequester,
                         darkThemeFocusRequester = darkThemeFocusRequester,
                         lightThemeFocusRequester = lightThemeFocusRequester,
+                        newYearCard = newYearCard,
+                        newYearEnabled = newYearState.enabled,
+                        onNewYearChanged = com.tobevpn.tv.newyear.NewYear::setEnabled,
+                        newYearOnFocusRequester = newYearOnFocusRequester,
+                        newYearOffFocusRequester = newYearOffFocusRequester,
                         firstPageIndicatorFocusRequester = pageFocusRequesters[0],
                         thirdPageIndicatorFocusRequester = pageFocusRequesters[2],
-                        diagnosticState = diagnosticState,
                         themeMode = themeMode,
                         onThemeSelected = viewModel::setThemeMode,
-                        onToggleDiagnosticCollection = diagnosticViewModel::toggleCollection,
-                        onOpenDiagnosticHistory = {
-                            dialogReturnFocusRequester = diagnosticHistoryFocusRequester
-                            showDiagnosticHistory = true
-                            diagnosticViewModel.loadHistory()
-                        },
-                        onOpenDiagnosticInfo = {
-                            dialogReturnFocusRequester = diagnosticInfoFocusRequester
-                            showDiagnosticInfo = true
-                        },
                     )
                 }
             }
@@ -724,7 +778,7 @@ fun SettingsScreen(
 
         SettingsPageIndicator(
             currentPage = settingsPage,
-            pageCount = 3,
+            pageCount = if (diagnosticState.debugModeEnabled) 4 else 3,
             focusRequesters = pageFocusRequesters,
             upFocusRequesters = when (settingsPage) {
                 0 -> listOf(englishFocusRequester, whatsNewFocusRequester, checkUpdateFocusRequester)
@@ -733,18 +787,12 @@ fun SettingsScreen(
                     pingTimeoutDecreaseFocusRequester,
                     pingTimeoutIncreaseFocusRequester,
                 )
+                DIAGNOSTICS_PAGE -> List(4) { diagnosticStartFocusRequester }
                 else -> listOf(
                     if (authState is AuthState.Authenticated) devicesFocusRequester else promocodesFocusRequester,
-                    if (diagnosticState.debugModeEnabled) {
-                        diagnosticStartFocusRequester
-                    } else {
-                        darkThemeFocusRequester
-                    },
-                    if (diagnosticState.debugModeEnabled) {
-                        diagnosticHistoryFocusRequester
-                    } else {
-                        lightThemeFocusRequester
-                    },
+                    if (newYearCard) newYearOnFocusRequester else darkThemeFocusRequester,
+                    if (newYearCard) newYearOffFocusRequester else lightThemeFocusRequester,
+                    if (newYearCard) newYearOffFocusRequester else lightThemeFocusRequester,
                 )
             },
             onPageSelected = {
@@ -1037,19 +1085,17 @@ private fun SettingsMorePage(
     backFocusRequester: FocusRequester,
     promocodesFocusRequester: FocusRequester,
     devicesFocusRequester: FocusRequester,
-    diagnosticInfoFocusRequester: FocusRequester,
-    diagnosticStartFocusRequester: FocusRequester,
-    diagnosticHistoryFocusRequester: FocusRequester,
     darkThemeFocusRequester: FocusRequester,
     lightThemeFocusRequester: FocusRequester,
+    newYearCard: Boolean,
+    newYearEnabled: Boolean,
+    onNewYearChanged: (Boolean) -> Unit,
+    newYearOnFocusRequester: FocusRequester,
+    newYearOffFocusRequester: FocusRequester,
     firstPageIndicatorFocusRequester: FocusRequester,
     thirdPageIndicatorFocusRequester: FocusRequester,
-    diagnosticState: DiagnosticLogState,
     themeMode: AppThemeMode,
     onThemeSelected: (AppThemeMode) -> Unit,
-    onToggleDiagnosticCollection: () -> Unit,
-    onOpenDiagnosticHistory: () -> Unit,
-    onOpenDiagnosticInfo: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1133,11 +1179,7 @@ private fun SettingsMorePage(
                             focusRequester = devicesFocusRequester,
                             upFocusRequester = promocodesFocusRequester,
                             downFocusRequester = firstPageIndicatorFocusRequester,
-                            rightFocusRequester = if (diagnosticState.debugModeEnabled) {
-                                diagnosticInfoFocusRequester
-                            } else {
-                                darkThemeFocusRequester
-                            },
+                            rightFocusRequester = if (newYearCard) newYearOnFocusRequester else darkThemeFocusRequester,
                         )
                     }
                 }
@@ -1178,11 +1220,7 @@ private fun SettingsMorePage(
                             scale = scale,
                             focusRequester = darkThemeFocusRequester,
                             upFocusRequester = backFocusRequester,
-                            downFocusRequester = if (diagnosticState.debugModeEnabled) {
-                                diagnosticInfoFocusRequester
-                            } else {
-                                thirdPageIndicatorFocusRequester
-                            },
+                            downFocusRequester = if (newYearCard) newYearOnFocusRequester else thirdPageIndicatorFocusRequester,
                             leftFocusRequester = promocodesFocusRequester,
                             rightFocusRequester = lightThemeFocusRequester,
                         )
@@ -1195,51 +1233,67 @@ private fun SettingsMorePage(
                             scale = scale,
                             focusRequester = lightThemeFocusRequester,
                             upFocusRequester = backFocusRequester,
-                            downFocusRequester = if (diagnosticState.debugModeEnabled) {
-                                diagnosticInfoFocusRequester
-                            } else {
-                                thirdPageIndicatorFocusRequester
-                            },
+                            downFocusRequester = if (newYearCard) newYearOnFocusRequester else thirdPageIndicatorFocusRequester,
                             leftFocusRequester = darkThemeFocusRequester,
                             rightFocusRequester = FocusRequester.Cancel,
                         )
                     }
                 }
             }
-            if (diagnosticState.debugModeEnabled) {
+            if (newYearCard) {
                 Spacer(modifier = Modifier.height(cardSpacing))
-                DiagnosticCard(
-                    state = diagnosticState,
-                    bodySize = bodySize,
-                    cardPadding = cardPad,
-                    compactLogSpacing = true,
-                    onToggleCollection = onToggleDiagnosticCollection,
-                    onHistory = onOpenDiagnosticHistory,
-                    onInfo = onOpenDiagnosticInfo,
-                    infoButtonModifier = Modifier
-                        .focusRequester(diagnosticInfoFocusRequester)
-                        .focusProperties {
-                            up = darkThemeFocusRequester
-                            down = diagnosticStartFocusRequester
-                            left = if (showDevices) devicesFocusRequester else promocodesFocusRequester
-                        },
-                    startButtonModifier = Modifier
-                        .focusRequester(diagnosticStartFocusRequester)
-                        .focusProperties {
-                            up = diagnosticInfoFocusRequester
-                            down = thirdPageIndicatorFocusRequester
-                            left = if (showDevices) devicesFocusRequester else promocodesFocusRequester
-                            right = diagnosticHistoryFocusRequester
-                        },
-                    historyButtonModifier = Modifier
-                        .focusRequester(diagnosticHistoryFocusRequester)
-                        .focusProperties {
-                            up = diagnosticInfoFocusRequester
-                            down = thirdPageIndicatorFocusRequester
-                            left = diagnosticStartFocusRequester
-                            right = FocusRequester.Cancel
-                        },
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(cardCorner),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Column(modifier = Modifier.padding(cardPad)) {
+                        Text(
+                            stringResource(R.string.newyear_decor_title),
+                            fontSize = titleSize,
+                            fontWeight = FontWeight.SemiBold,
+                            style = tightStyle,
+                        )
+                        Spacer(modifier = Modifier.height((8 * scale).dp))
+                        Text(
+                            stringResource(R.string.newyear_decor_hint),
+                            fontSize = bodySize,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = tightStyle,
+                        )
+                        Spacer(modifier = Modifier.height((18 * scale).dp))
+                        val newYearDown = thirdPageIndicatorFocusRequester
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SettingsChoiceChip(
+                                label = stringResource(R.string.newyear_decor_on),
+                                selected = newYearEnabled,
+                                onClick = { onNewYearChanged(true) },
+                                bodySize = bodySize,
+                                scale = scale,
+                                focusRequester = newYearOnFocusRequester,
+                                upFocusRequester = darkThemeFocusRequester,
+                                downFocusRequester = newYearDown,
+                                leftFocusRequester = if (showDevices) devicesFocusRequester else promocodesFocusRequester,
+                                rightFocusRequester = newYearOffFocusRequester,
+                            )
+                            Spacer(modifier = Modifier.width((12 * scale).dp))
+                            SettingsChoiceChip(
+                                label = stringResource(R.string.newyear_decor_off),
+                                selected = !newYearEnabled,
+                                onClick = { onNewYearChanged(false) },
+                                bodySize = bodySize,
+                                scale = scale,
+                                focusRequester = newYearOffFocusRequester,
+                                upFocusRequester = lightThemeFocusRequester,
+                                downFocusRequester = newYearDown,
+                                leftFocusRequester = newYearOnFocusRequester,
+                                rightFocusRequester = FocusRequester.Cancel,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1381,7 +1435,7 @@ private fun SettingsPageIndicator(
                 focusRequester = focusRequesters.getOrNull(index),
                 upFocusRequester = upFocusRequesters.getOrNull(index),
                 leftFocusRequester = focusRequesters.getOrNull(index - 1),
-                rightFocusRequester = focusRequesters.getOrNull(index + 1),
+                rightFocusRequester = if (index + 1 < pageCount) focusRequesters.getOrNull(index + 1) else FocusRequester.Cancel,
                 onClick = { onPageSelected(index) },
                 scale = scale,
                 bodySize = bodySize,
@@ -1608,3 +1662,6 @@ private fun formatDate(epochMillis: Long): String {
 
 private val SETTINGS_DIAGNOSTIC_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+/** The diagnostics' own page, only while the diagnostic mode is on. */
+private const val DIAGNOSTICS_PAGE = 3

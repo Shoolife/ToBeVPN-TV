@@ -3,10 +3,20 @@ package com.tobevpn.tv.presentation.stats
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,7 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,7 +136,6 @@ fun StatsScreen(
         val rowCardPadH = (16 * scale).dp
         val rowCardPadV = (12 * scale).dp
         val rowPadV = (4 * scale).dp
-        val chartHeight = (220 * scale).dp
         val chartCardCorner = (20 * scale).dp
         val chipSpacing = (8 * scale).dp
         val periodChipHeight = (34 * scale).dp
@@ -155,7 +164,10 @@ fun StatsScreen(
                 .fillMaxSize()
                 .padding(screenPad),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                     TvHeaderIconButton(
                         onClick = onBack,
                         onLongClick = onLongBack,
@@ -178,132 +190,166 @@ fun StatsScreen(
                     color = headerColor,
                     style = tightStyle,
                 )
-            }
-
-            Spacer(Modifier.height(smallGap))
-
-            HeroStatsCard(
-                totalBytes = totalBytes,
-                totalSessions = totalSessions,
-                totalSeconds = totalSeconds,
-                scale = scale,
-                cardCorner = cardCorner,
-                cardPad = cardPad,
-                heroTitleSize = heroTitleSize,
-                displaySize = displaySize,
-                heroValueSize = heroValueSize,
-                heroLabelSize = heroLabelSize,
-                heroIconSize = heroIconSize,
-                heroCircleSize = heroCircleSize,
-                heroCircleIconSize = heroCircleIconSize,
-                heroDividerWidth = heroDividerWidth,
-                heroDividerHeight = heroDividerHeight,
-                tightStyle = tightStyle,
-            )
-
-            Spacer(Modifier.height(smallGap))
-
-            // Period selector
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(chipSpacing),
-            ) {
-                StatsPeriod.entries.forEach { p ->
-                    StatsPeriodChip(
-                        selected = period == p,
-                        onClick = { viewModel.setPeriod(p) },
-                        text = when (p) {
-                            StatsPeriod.DAY -> stringResource(R.string.stats_period_day)
-                            StatsPeriod.WEEK -> stringResource(R.string.stats_period_week)
-                            StatsPeriod.MONTH -> stringResource(R.string.stats_period_month)
-                        },
-                        height = periodChipHeight,
-                        horizontalPadding = periodChipPadH,
-                        corner = periodChipCorner,
-                        borderWidth = borderWidth,
-                        textSize = bodySize,
-                        tightStyle = tightStyle,
-                    )
+                Spacer(modifier = Modifier.weight(1f))
+                // Period selector, beside the title on the right
+                Row(horizontalArrangement = Arrangement.spacedBy(chipSpacing)) {
+                    StatsPeriod.entries.forEach { p ->
+                        StatsPeriodChip(
+                            selected = period == p,
+                            onClick = { viewModel.setPeriod(p) },
+                            text = when (p) {
+                                StatsPeriod.DAY -> stringResource(R.string.stats_period_day)
+                                StatsPeriod.WEEK -> stringResource(R.string.stats_period_week)
+                                StatsPeriod.MONTH -> stringResource(R.string.stats_period_month)
+                            },
+                            height = periodChipHeight,
+                            horizontalPadding = periodChipPadH,
+                            corner = periodChipCorner,
+                            borderWidth = borderWidth,
+                            textSize = bodySize,
+                            tightStyle = tightStyle,
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(smallGap))
+            Spacer(Modifier.height(gap))
 
-            if (stats.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(R.string.stats_no_data),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = bodySize,
-                        style = tightStyle,
-                    )
-                }
-            } else {
-                EnhancedTrafficChart(
-                    stats = stats,
-                    period = period,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(chartHeight)
-                        .padding(vertical = rowPadV),
-                    chartCardCorner = chartCardCorner,
-                    scale = scale,
-                )
-
-                Text(
-                    text = when (period) {
-                        StatsPeriod.DAY -> stringResource(R.string.stats_today_by_hour)
-                        StatsPeriod.WEEK -> stringResource(R.string.stats_week_by_day)
-                        StatsPeriod.MONTH -> stringResource(R.string.stats_month_by_week)
-                    },
-                    fontSize = titleSize,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(vertical = rowPadV),
-                    style = tightStyle,
-                )
-
-                val maxRowBytes = remember(stats) {
-                    stats.maxOf { it.totalBytes }.coerceAtLeast(1L)
-                }
-                val listState = rememberLazyListState()
-                val cues = rememberVerticalScrollCueState(
-                    state = listState,
-                    fadeLength = (38 * scale).dp,
-                )
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalFadingEdges(
-                                topAlpha = cues.topAlpha,
-                                bottomAlpha = cues.bottomAlpha,
-                                fadeHeight = (38 * scale).dp,
-                            ),
-                    ) {
-                        items(stats) { stat ->
-                            EnhancedStatRow(
-                                stat = stat,
-                                period = period,
-                                maxBytes = maxRowBytes,
-                                rowCardCorner = rowCardCorner,
-                                rowCardPadH = rowCardPadH,
-                                rowCardPadV = rowCardPadV,
-                                rowPadV = rowPadV,
-                                titleSize = titleSize,
-                                bodySize = bodySize,
-                                progressBarHeight = progressBarHeight,
-                                progressBarCorner = progressBarCorner,
-                                tightStyle = tightStyle,
-                            )
+            // A bar picked on the chart (with the remote) or a row picked with OK: the
+            // bar is outlined and the others dim, the row glides into view and lights up.
+            var selectedPeriod by remember(period) { mutableStateOf<Long?>(null) }
+            val outline = remember(period) { Animatable(0f) }
+            val listState = remember(period) { LazyListState() }
+            val pickScope = rememberCoroutineScope()
+            var pickJob by remember { mutableStateOf<Job?>(null) }
+            val pick: (Long, Boolean) -> Unit = { picked, fromBar ->
+                val index = stats.indexOfFirst { it.period == picked }
+                if (index >= 0) {
+                    selectedPeriod = picked
+                    pickJob?.cancel()
+                    pickJob = pickScope.launch {
+                        outline.snapTo(0f)
+                        listState.glideToCenter(index)
+                        outline.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+                        if (fromBar) {
+                            repeat(2) {
+                                outline.animateTo(0.35f, tween(320, easing = FastOutSlowInEasing))
+                                outline.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                            }
                         }
                     }
-                    VerticalScrollCues(state = cues, scale = scale)
+                }
+            }
+
+            // Two columns: the totals and the chart on the left, the period's rows on the right.
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy((20 * scale).dp),
+            ) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    HeroStatsCard(
+                        totalBytes = totalBytes,
+                        totalSessions = totalSessions,
+                        totalSeconds = totalSeconds,
+                        scale = scale,
+                        cardCorner = cardCorner,
+                        cardPad = cardPad,
+                        heroTitleSize = heroTitleSize,
+                        displaySize = displaySize,
+                        heroValueSize = heroValueSize,
+                        heroLabelSize = heroLabelSize,
+                        heroIconSize = heroIconSize,
+                        heroCircleSize = heroCircleSize,
+                        heroCircleIconSize = heroCircleIconSize,
+                        heroDividerWidth = heroDividerWidth,
+                        heroDividerHeight = heroDividerHeight,
+                        tightStyle = tightStyle,
+                    )
+                    if (stats.isNotEmpty()) {
+                        Spacer(Modifier.height(smallGap))
+                        EnhancedTrafficChart(
+                            stats = stats,
+                            period = period,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(vertical = rowPadV),
+                            chartCardCorner = chartCardCorner,
+                            scale = scale,
+                            selectedPeriod = selectedPeriod,
+                            onPick = { pick(it, true) },
+                            borderWidth = borderWidth,
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    if (stats.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.stats_no_data),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = bodySize,
+                                style = tightStyle,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = when (period) {
+                                StatsPeriod.DAY -> stringResource(R.string.stats_today_by_hour)
+                                StatsPeriod.WEEK -> stringResource(R.string.stats_week_by_day)
+                                StatsPeriod.MONTH -> stringResource(R.string.stats_month_by_week)
+                            },
+                            fontSize = titleSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = headerColor,
+                            modifier = Modifier.padding(vertical = rowPadV),
+                            style = tightStyle,
+                        )
+                        val maxRowBytes = remember(stats) {
+                            stats.maxOf { it.totalBytes }.coerceAtLeast(1L)
+                        }
+                        val cues = rememberVerticalScrollCueState(
+                            state = listState,
+                            fadeLength = (38 * scale).dp,
+                        )
+                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalFadingEdges(
+                                        topAlpha = cues.topAlpha,
+                                        bottomAlpha = cues.bottomAlpha,
+                                        fadeHeight = (38 * scale).dp,
+                                    ),
+                            ) {
+                                items(stats) { stat ->
+                                    EnhancedStatRow(
+                                        stat = stat,
+                                        period = period,
+                                        maxBytes = maxRowBytes,
+                                        rowCardCorner = rowCardCorner,
+                                        rowCardPadH = rowCardPadH,
+                                        rowCardPadV = rowCardPadV,
+                                        rowPadV = rowPadV,
+                                        titleSize = titleSize,
+                                        bodySize = bodySize,
+                                        progressBarHeight = progressBarHeight,
+                                        progressBarCorner = progressBarCorner,
+                                        borderWidth = borderWidth,
+                                        tightStyle = tightStyle,
+                                        highlighted = stat.period == selectedPeriod,
+                                        outline = if (stat.period == selectedPeriod) outline.value else 0f,
+                                        onClick = { pick(stat.period, false) },
+                                    )
+                                }
+                            }
+                            VerticalScrollCues(state = cues, scale = scale)
+                        }
+                    }
                 }
             }
         }
@@ -556,6 +602,11 @@ private fun EnhancedTrafficChart(
     modifier: Modifier = Modifier,
     chartCardCorner: androidx.compose.ui.unit.Dp,
     scale: Float,
+    /** The bar picked: the others dim, it is outlined. */
+    selectedPeriod: Long? = null,
+    /** A bar picked with left/right while the chart has the focus. */
+    onPick: (Long) -> Unit = {},
+    borderWidth: androidx.compose.ui.unit.Dp = 2.dp,
 ) {
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     // Color.hashCode() is not an Android ARGB integer.
@@ -577,17 +628,52 @@ private fun EnhancedTrafficChart(
         )
     }
     val progress = animProgress.value
+    val dim by animateFloatAsState(
+        if (selectedPeriod != null) 1f else 0f,
+        animationSpec = tween(300, easing = FastOutSlowInEasing),
+        label = "stats-bars-dim",
+    )
+    // Only the bars that have a row can be picked.
+    val statPeriods = remember(stats) { stats.map { it.period }.toSet() }
+    val pickable = remember(slots, statPeriods) { slots.indices.filter { slots[it].period in statPeriods } }
+    var focused by remember { mutableStateOf(false) }
 
     val density = LocalDensity.current
     val yLabelWidthPx = with(density) { (36 * scale).dp.toPx() }
     val chartLabelTextSize = (9 * scale).dp
 
     Card(
-        modifier = modifier,
+        modifier = modifier
+            .onFocusChanged {
+                focused = it.isFocused
+                // Coming to the chart picks the latest bar if none is picked yet.
+                if (it.isFocused && selectedPeriod == null) {
+                    pickable.lastOrNull()?.let { i -> onPick(slots[i].period) }
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val at = pickable.indexOfFirst { slots[it].period == selectedPeriod }
+                when (event.key) {
+                    Key.DirectionRight -> if (at < pickable.lastIndex) {
+                        onPick(slots[pickable[at + 1]].period)
+                        true
+                    } else {
+                        false // past the last bar the focus goes on to the rows
+                    }
+                    Key.DirectionLeft -> {
+                        if (at > 0) onPick(slots[pickable[at - 1]].period)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable(),
         shape = RoundedCornerShape(chartCardCorner),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
+        border = if (focused) BorderStroke(borderWidth, MaterialTheme.colorScheme.onSurface) else null,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(
@@ -630,22 +716,23 @@ private fun EnhancedTrafficChart(
                 val corner = CornerRadius((4 * scale).dp.toPx())
 
                 slots.forEachIndexed { index, slot ->
+                    val barAlpha = if (selectedPeriod != null && slot.period != selectedPeriod) 1f - 0.6f * dim else 1f
                     val frac = slot.totalBytes.toFloat() / maxBytes
                     val barHeight = frac * usableHeight * progress
                     val x = chartLeft + spacing + index * (barWidth + spacing)
 
                     if (barHeight > 0.5f) {
                         val isMax = index == maxIndex
-                        val topColor = if (isMax) VpnGreen else VpnBlue
+                        val topColor = (if (isMax) VpnGreen else VpnBlue).copy(alpha = barAlpha)
                         val bottomColor = if (isMax) {
-                            VpnGreen.copy(alpha = 0.2f)
+                            VpnGreen.copy(alpha = 0.2f * barAlpha)
                         } else {
-                            VpnBlue.copy(alpha = 0.18f)
+                            VpnBlue.copy(alpha = 0.18f * barAlpha)
                         }
                         val barTop = chartHeight - barHeight
 
                         drawRoundRect(
-                            color = topColor.copy(alpha = 0.12f),
+                            color = topColor.copy(alpha = 0.12f * barAlpha),
                             topLeft = Offset(x - (2 * scale).dp.toPx(), barTop - (2 * scale).dp.toPx()),
                             size = Size(barWidth + (4 * scale).dp.toPx(), barHeight + (2 * scale).dp.toPx()),
                             cornerRadius = CornerRadius((6 * scale).dp.toPx()),
@@ -664,13 +751,24 @@ private fun EnhancedTrafficChart(
 
                         if (isMax && progress > 0.95f) {
                             drawRoundRect(
-                                color = VpnGreen,
+                                color = VpnGreen.copy(alpha = barAlpha),
                                 topLeft = Offset(x, barTop),
                                 size = Size(barWidth, barHeight),
                                 cornerRadius = corner,
                                 style = Stroke(width = (1.5 * scale).dp.toPx()),
                             )
                         }
+                    }
+
+                    // The picked bar: outlined.
+                    if (slot.period == selectedPeriod && progress > 0.95f && barHeight > 0.5f) {
+                        drawRoundRect(
+                            color = VpnBlue.copy(alpha = dim),
+                            topLeft = Offset(x - (1.5 * scale).dp.toPx(), chartHeight - barHeight - (1.5 * scale).dp.toPx()),
+                            size = Size(barWidth + (3 * scale).dp.toPx(), barHeight + (1.5 * scale).dp.toPx()),
+                            cornerRadius = CornerRadius((5 * scale).dp.toPx()),
+                            style = Stroke(width = (2 * scale).dp.toPx()),
+                        )
                     }
 
                     val label = slotLabel(slot, period, index, barCount, weekPrefixFormat)
@@ -797,17 +895,35 @@ private fun EnhancedStatRow(
     bodySize: androidx.compose.ui.unit.TextUnit,
     progressBarHeight: androidx.compose.ui.unit.Dp,
     progressBarCorner: androidx.compose.ui.unit.Dp,
+    borderWidth: androidx.compose.ui.unit.Dp,
     tightStyle: TextStyle,
+    /** The row of the bar picked on the chart: lit up. */
+    highlighted: Boolean = false,
+    /** The picked row's outline opacity. */
+    outline: Float = 0f,
+    /** OK on the row: picked as its bar would be. */
+    onClick: () -> Unit = {},
 ) {
     val fraction = (stat.totalBytes.toFloat() / maxBytes).coerceIn(0f, 1f)
+    var focused by remember { mutableStateOf(false) }
+    val container by animateColorAsState(
+        if (highlighted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = tween(300),
+        label = "stats-row-highlight",
+    )
     Card(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = rowPadV),
+            .padding(vertical = rowPadV)
+            .onFocusChanged { focused = it.isFocused },
         shape = RoundedCornerShape(rowCardCorner),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = when {
+            focused -> BorderStroke(borderWidth, MaterialTheme.colorScheme.onSurface)
+            outline > 0.01f -> BorderStroke(borderWidth, VpnBlue.copy(alpha = outline))
+            else -> null
+        },
     ) {
         Column(
             modifier = Modifier
@@ -915,4 +1031,34 @@ private fun formatTime(seconds: Long): String {
         m > 0 -> "${m}${mUnit}"
         else -> "${seconds}${sUnit}"
     }
+}
+
+private val GlideEasing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+
+/**
+ * Brings row [index] to the middle of the list with an ease in-out glide (as on the
+ * phone), never past the list's ends. Rows are the same height, so one out of sight
+ * is placed from the visible rows' size.
+ */
+private suspend fun LazyListState.glideToCenter(index: Int) {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo
+    if (visible.isEmpty()) return
+    val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    val target = visible.firstOrNull { it.index == index }
+    val step = visible.map { it.size }.average().toFloat() + info.mainAxisItemSpacing
+    val wanted = if (target != null) {
+        target.offset + target.size / 2f - viewportCenter
+    } else {
+        val first = visible.first()
+        first.offset + (index - first.index) * step + first.size / 2f - viewportCenter
+    }
+    val scrolled = firstVisibleItemIndex * step + firstVisibleItemScrollOffset
+    val content = info.totalItemsCount * step - info.mainAxisItemSpacing +
+        info.beforeContentPadding + info.afterContentPadding
+    val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+    val delta = wanted.coerceIn(-scrolled, (content - viewport - scrolled).coerceAtLeast(0f))
+    if (kotlin.math.abs(delta) < 1f) return
+    val duration = (450 + kotlin.math.abs(delta) / 3f).toInt().coerceIn(500, 1000)
+    animateScrollBy(delta, tween(durationMillis = duration, easing = GlideEasing))
 }

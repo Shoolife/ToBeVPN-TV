@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,7 +121,10 @@ fun AppFilterScreen(
                 .fillMaxSize()
                 .padding(screenPad),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TvHeaderIconButton(
                     onClick = onBack,
                     onLongClick = onLongBack,
@@ -144,11 +147,8 @@ fun AppFilterScreen(
                     color = headerColor,
                     style = tightStyle,
                 )
-            }
-
-            Spacer(modifier = Modifier.height((24 * scale).dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.weight(1f))
+                // The modes beside the title, on the right
                 ModeButton(
                     label = stringResource(R.string.app_filter_mode_off),
                     selected = state.mode == AppFilterMode.OFF,
@@ -189,7 +189,7 @@ fun AppFilterScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(gap))
+            Spacer(modifier = Modifier.height((20 * scale).dp))
 
             if (reconnectBanner) {
                 Text(

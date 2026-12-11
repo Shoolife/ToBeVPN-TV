@@ -23,12 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,14 +85,24 @@ private data class WhatsNewHighlight(
 
 private val currentHighlights = listOf(
     WhatsNewHighlight(
-        icon = Icons.Filled.Memory,
-        titleRes = R.string.whats_new_xray_core_v1037_title,
-        descriptionRes = R.string.whats_new_xray_core_v1037_desc,
+        icon = Icons.Filled.AcUnit,
+        titleRes = R.string.whats_new_newyear_decor_v1039_title,
+        descriptionRes = R.string.whats_new_newyear_decor_v1039_desc,
+    ),
+    WhatsNewHighlight(
+        icon = Icons.Filled.CardGiftcard,
+        titleRes = R.string.whats_new_workshop_v1039_title,
+        descriptionRes = R.string.whats_new_workshop_v1039_desc,
     ),
     WhatsNewHighlight(
         icon = Icons.Filled.AutoAwesome,
-        titleRes = R.string.whats_new_components_v1037_title,
-        descriptionRes = R.string.whats_new_components_v1037_desc,
+        titleRes = R.string.whats_new_year_summary_v1039_title,
+        descriptionRes = R.string.whats_new_year_summary_v1039_desc,
+    ),
+    WhatsNewHighlight(
+        icon = Icons.Filled.ViewColumn,
+        titleRes = R.string.whats_new_two_columns_v1039_title,
+        descriptionRes = R.string.whats_new_two_columns_v1039_desc,
     ),
 )
 

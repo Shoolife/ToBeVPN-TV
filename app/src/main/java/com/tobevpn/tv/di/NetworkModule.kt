@@ -43,6 +43,14 @@ object NetworkModule {
             redactHeader("Cookie")
         }
 
+    /** Each answer's Date header: the New Year's dates go by the server's clock. */
+    private val serverTimeInterceptor = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        runCatching { response.headers.getDate("Date")?.time }.getOrNull()
+            ?.let { com.tobevpn.tv.newyear.NewYear.learnServerTime(it) }
+        response
+    }
+
     private val userAgentInterceptor = Interceptor { chain ->
         val request = chain.request().newBuilder()
             .header("User-Agent", userAgent)
@@ -97,6 +105,7 @@ object NetworkModule {
             .callTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(FallbackInterceptor())
             .addInterceptor(userAgentInterceptor)
+            .addInterceptor(serverTimeInterceptor)
             .addInterceptor(authInterceptor)
             .authenticator(authenticator)
             .addInterceptor(loggingInterceptor)

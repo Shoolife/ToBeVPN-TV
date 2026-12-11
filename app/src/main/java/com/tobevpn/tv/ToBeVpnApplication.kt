@@ -40,6 +40,7 @@ class ToBeVpnApplication : Application() {
         // JNI first so that probe cannot race native library initialization.
         System.loadLibrary("sqlcipher")
         super.onCreate()
+        com.tobevpn.tv.newyear.NewYear.init(this)
         SafeDiagnostics.installSink(
             value = diagnosticLogManager::record,
             isDetailedLoggingEnabled = diagnosticLogManager::isCollectionActive,

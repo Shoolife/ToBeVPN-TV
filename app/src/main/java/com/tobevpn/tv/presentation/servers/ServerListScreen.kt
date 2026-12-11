@@ -38,7 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -241,23 +241,27 @@ fun ServerListScreen(
                     modifier = Modifier.weight(1f),
                     style = tightStyle,
                 )
-                AutomaticServerChip(
-                    selected = serverSelection.automatic,
-                    enabled = displayedServers.any { it.isSelectable },
-                    onClick = {
-                        scope.launch {
-                            if (viewModel.selectAutomaticServer()) {
-                                onBack()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.tobevpn.tv.newyear.LocalFrostKey provides "automatic",
+                ) {
+                    AutomaticServerChip(
+                        selected = serverSelection.automatic,
+                        enabled = displayedServers.any { it.isSelectable },
+                        onClick = {
+                            scope.launch {
+                                if (viewModel.selectAutomaticServer()) {
+                                    onBack()
+                                }
                             }
-                        }
-                    },
-                    height = headerButtonSize,
-                    iconSize = headerIconSize,
-                    titleSize = titleSize,
-                    borderWidth = borderWidth,
-                    scale = scale,
-                    tightStyle = tightStyle,
-                )
+                        },
+                        height = headerButtonSize,
+                        iconSize = headerIconSize,
+                        titleSize = titleSize,
+                        borderWidth = borderWidth,
+                        scale = scale,
+                        tightStyle = tightStyle,
+                    )
+                }
                 Spacer(modifier = Modifier.width((44 * scale).dp))
                 TvHeaderIconButton(
                     onClick = { viewModel.refreshServers() },
@@ -319,11 +323,15 @@ fun ServerListScreen(
                 ),
             ) {
                 (profileProbeProgress ?: lastProfileProbeProgress)?.let { progress ->
-                    ServerProbeProgressBar(
-                        progress = progress,
-                        metrics = metrics,
-                        scale = scale,
-                    )
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.tobevpn.tv.newyear.LocalFrostKey provides "probe",
+                    ) {
+                        ServerProbeProgressBar(
+                            progress = progress,
+                            metrics = metrics,
+                            scale = scale,
+                        )
+                    }
                 }
             }
 
@@ -458,29 +466,33 @@ fun ServerListScreen(
                                     ) {
                                         row.forEach { server ->
                                             val selectable = server.isSelectable
-                                            ServerItem(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight(),
-                                                server = server,
-                                                selected = selectable && server.id == selectedManualServer?.id,
-                                                enabled = selectable,
-                                                onClick = {
-                                                    scope.launch {
-                                                        if (viewModel.selectServer(server)) {
-                                                            onBack()
+                                            androidx.compose.runtime.CompositionLocalProvider(
+                                                com.tobevpn.tv.newyear.LocalFrostKey provides "server:" + server.name,
+                                            ) {
+                                                ServerItem(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight(),
+                                                    server = server,
+                                                    selected = selectable && server.id == selectedManualServer?.id,
+                                                    enabled = selectable,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            if (viewModel.selectServer(server)) {
+                                                                onBack()
+                                                            }
                                                         }
-                                                    }
-                                                },
-                                                showEndpoint = isAdminProfile,
-                                                serverNameFontSize = serverNameFontSize,
-                                                metrics = metrics,
-                                                titleSize = titleSize,
-                                                bodySize = bodySize,
-                                                labelSize = labelSize,
-                                                borderWidth = borderWidth,
-                                                tightStyle = tightStyle,
-                                            )
+                                                    },
+                                                    showEndpoint = isAdminProfile,
+                                                    serverNameFontSize = serverNameFontSize,
+                                                    metrics = metrics,
+                                                    titleSize = titleSize,
+                                                    bodySize = bodySize,
+                                                    labelSize = labelSize,
+                                                    borderWidth = borderWidth,
+                                                    tightStyle = tightStyle,
+                                                )
+                                            }
                                         }
                                         // An odd last server keeps its column width.
                                         repeat(SERVER_GRID_COLUMNS - row.size) {

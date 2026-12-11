@@ -20,14 +20,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.Card
+import com.tobevpn.tv.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -160,13 +161,15 @@ fun SpeedTestHistoryScreen(
                     )
                 }
             } else {
-                val listState = rememberLazyListState()
+                val listState = rememberLazyGridState()
                 val cues = rememberVerticalScrollCueState(
                     state = listState,
                     fadeLength = (38 * scale).dp,
                 )
                 Box(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    // Two to a row: the newest on the left of the first row.
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
@@ -176,6 +179,7 @@ fun SpeedTestHistoryScreen(
                                 fadeHeight = (38 * scale).dp,
                             ),
                         verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                        horizontalArrangement = Arrangement.spacedBy((12 * scale).dp),
                     ) {
                         items(history, key = SpeedTestHistoryEntry::timestampMillis) { entry ->
                             AnimatedSpeedHistoryCard(
