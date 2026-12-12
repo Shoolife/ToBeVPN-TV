@@ -26,12 +26,13 @@ import kotlin.random.Random
  * the wind; nothing settles and nothing reacts, there is no finger or mouse.
  *
  * Cheap on purpose: about a hundred flakes on a 1080p screen, one soft sprite
- * baked once and stamped for every flake, at most 30 frames a second, and only
- * the drawing is redone each frame (no recomposition). No snow at all when the
+ * baked once and stamped for every flake, moved on every frame of the screen by
+ * the time that really passed (a 30 fps cap on a 60 Hz screen moved them every
+ * 2nd or 3rd frame by turns: the fall jerked), and only the drawing is redone
+ * each frame (no recomposition). No snow at all when the
  * TV's animations are turned off.
  */
 
-private const val FRAME_NS = 33_000_000L // ~30 fps
 private const val FLAKES_PER_MEGAPIXEL = 48f
 private const val MAX_FLAKES = 140
 
@@ -144,13 +145,10 @@ fun NewYearSnow(light: Boolean, modifier: Modifier = Modifier) {
         while (true) {
             withFrameNanos { now ->
                 if (last == 0L) last = now
-                val elapsed = now - last
-                if (elapsed >= FRAME_NS) {
-                    // A long pause (the screen was away) does not throw the flakes far.
-                    field[0]?.step((elapsed / 1e9f).coerceAtMost(0.1f))
-                    last = now
-                    tick.longValue = now
-                }
+                // A long pause (the screen was away) does not throw the flakes far.
+                field[0]?.step(((now - last) / 1e9f).coerceAtMost(0.1f))
+                last = now
+                tick.longValue = now
             }
         }
     }
