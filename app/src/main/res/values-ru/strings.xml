@@ -545,6 +545,7 @@
     <string name="diagnostics_info_daily">Для каждого дня создаётся отдельный лог размером до 10 МБ. Во внутренней памяти приложения хранятся до 7 последних дневных логов, более старые удаляются автоматически.</string>
     <string name="diagnostics_info_privacy">В журнал попадают только технические события приложения и состояния VPN. Содержимое трафика, посещённые адреса, токены, ID аккаунта, адреса серверов и конфигурация VPN не записываются.</string>
     <string name="diagnostics_info_share">ToBeVPN никогда не отправляет логи автоматически. В «Истории логов» вы сами можете поделиться каждым дневным логом или безвозвратно удалить его. На телевизоре без приложения для отправки лог сохраняется в Download/ToBeVPN.</string>
+    <string name="diagnostics_info_share_webos">ToBeVPN никогда не отправляет логи автоматически. В «Истории логов» вы можете открыть каждый дневной лог на экране или безвозвратно удалить его.</string>
     <string name="diagnostics_info_done">Понятно</string>
     <string name="diagnostics_mode_enabled">Режим диагностики включён</string>
     <string name="diagnostics_mode_disabled">Режим диагностики выключен, сбор логов остановлен</string>
@@ -587,6 +588,8 @@
     <string name="whats_new_xray_core_v1037_desc">Обновлено ядро подключения: исправления и улучшения стабильности из нового выпуска Xray.</string>
     <string name="whats_new_webos_routes_v1038_title">Подключение на большем числе телевизоров</string>
     <string name="whats_new_webos_routes_v1038_desc">VPN теперь включается на телевизорах LG, где была ошибка «Не удалось сохранить локальную сеть», и на телевизорах, подключённых кабелем.</string>
+    <string name="whats_new_webos_newyear_v1039_title">Новогоднее оформление</string>
+    <string name="whats_new_webos_newyear_v1039_desc">Снег на главном экране и заставке, иней на карточках и шапка на логотипе. Включается само с 1 декабря по 14 января, выключить можно в настройках.</string>
     <string name="whats_new_components_v1037_title">Обновлённые компоненты</string>
     <string name="whats_new_components_v1037_desc">Приложение собрано на свежих версиях Kotlin, Compose и других библиотек Android TV.</string>
     <string name="server_probe_progress">Проверено %1$d из %2$d</string>

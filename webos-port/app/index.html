@@ -114,10 +114,8 @@
   </div>
 
   <div id="statsScreen" class="screen child-screen hidden">
-    <header class="screen-header"><button class="header-icon focusable back-button" data-back="home"><svg><use xlink:href="#i-back"></use></svg></button><h1 data-i18n="stats_title">Статистика</h1></header>
-    <section class="hero-card"><div class="hero-label"><span class="hero-circle"><svg><use xlink:href="#i-show-chart"></use></svg></span><span><span class="hero-caption" data-i18n="stats_total_used">Всего использовано</span><span class="hero-caption secondary" data-i18n="stats_context_authenticated">VPN-сессии</span></span></div><strong id="statsTotal" class="hero-total">0 B</strong><div class="hero-metrics"><span class="hero-metric"><svg><use xlink:href="#i-bar-chart"></use></svg><b id="statsSessions">0</b><small data-i18n="stats_metric_sessions">Сессии</small></span><i></i><span class="hero-metric"><svg><use xlink:href="#i-schedule"></use></svg><b id="statsTime">0с</b><small data-i18n="stats_metric_time">Время</small></span><i></i><span class="hero-metric"><svg><use xlink:href="#i-show-chart"></use></svg><b id="statsAverage">0 B</b><small data-i18n="stats_metric_avg">Ср / сессия</small></span></div></section>
-    <nav class="period-tabs"><button class="period-chip focusable active" data-period="0" data-i18n="stats_period_day">День</button><button class="period-chip focusable" data-period="1" data-i18n="stats_period_week">Неделя</button><button class="period-chip focusable" data-period="2" data-i18n="stats_period_month">Месяц</button></nav>
-    <div id="statsBody" class="stats-body"></div>
+    <header class="screen-header"><button class="header-icon focusable back-button" data-back="home"><svg><use xlink:href="#i-back"></use></svg></button><h1 class="grow" data-i18n="stats_title">Статистика</h1><nav class="period-tabs"><button class="period-chip focusable active" data-period="0" data-i18n="stats_period_day">День</button><button class="period-chip focusable" data-period="1" data-i18n="stats_period_week">Неделя</button><button class="period-chip focusable" data-period="2" data-i18n="stats_period_month">Месяц</button></nav></header>
+    <div class="stats-cols"><div class="stats-left"><section class="hero-card"><div class="hero-label"><span class="hero-circle"><svg><use xlink:href="#i-show-chart"></use></svg></span><span><span class="hero-caption" data-i18n="stats_total_used">Всего использовано</span><span class="hero-caption secondary" data-i18n="stats_context_authenticated">VPN-сессии</span></span></div><strong id="statsTotal" class="hero-total">0 B</strong><div class="hero-metrics"><span class="hero-metric"><svg><use xlink:href="#i-bar-chart"></use></svg><b id="statsSessions">0</b><small data-i18n="stats_metric_sessions">Сессии</small></span><i></i><span class="hero-metric"><svg><use xlink:href="#i-schedule"></use></svg><b id="statsTime">0с</b><small data-i18n="stats_metric_time">Время</small></span><i></i><span class="hero-metric"><svg><use xlink:href="#i-show-chart"></use></svg><b id="statsAverage">0 B</b><small data-i18n="stats_metric_avg">Ср / сессия</small></span></div></section><div id="statsChartBox" class="stats-chart-box"></div></div><div id="statsBody" class="stats-body"></div></div>
   </div>
 
   <div id="speedScreen" class="screen child-screen hidden">
@@ -142,7 +140,7 @@
   </div>
 
   <div id="settingsScreen" class="screen child-screen hidden">
-    <header class="screen-header"><button id="sBack" class="header-icon focusable back-button" data-back="home" data-down="sLogout sAppFilter sPromo" data-right="sLogo sReferrals sThemeDark"><svg><use xlink:href="#i-back"></use></svg></button><h1 data-i18n="settings">Настройки</h1></header>
+    <header class="screen-header"><button id="sBack" class="header-icon focusable back-button" data-back="home" data-down="sLogout sAppFilter sPromo dInfo" data-right="sLogo sReferrals sThemeDark dInfo"><svg><use xlink:href="#i-back"></use></svg></button><h1 data-i18n="settings">Настройки</h1></header>
     <div class="settings-pages">
       <section id="settingsPage0" class="settings-page">
         <div class="settings-column" id="settingsLeft0">
@@ -170,8 +168,12 @@
         </div>
         <div class="settings-column"><div class="settings-card"><h2 data-i18n="settings_theme">Тема</h2><p class="card-hint" data-i18n="settings_theme_hint">Выберите оформление приложения</p><div class="chips"><button id="sThemeDark" class="choice-chip selected focusable" data-up="sBack" data-down="sPage2" data-left="sPromo" data-right="sThemeLight" data-i18n="theme_dark">Тёмная</button><button id="sThemeLight" class="choice-chip focusable" data-up="sBack" data-down="sPage2" data-left="sThemeDark" data-right="cancel" data-i18n="theme_light">Светлая</button></div></div></div>
       </section>
+      <section id="settingsPage3" class="settings-page hidden">
+        <div class="settings-column"><div id="diagCard" class="settings-card diag-card"></div></div>
+        <div class="settings-column"></div>
+      </section>
     </div>
-    <nav class="settings-pager"><button id="sPage0" class="page-button focusable selected" data-settings-page="0" data-up="sEnglish sSupport sDevices sPromo" data-right="sPage1">1</button><button id="sPage1" class="page-button focusable" data-settings-page="1" data-up="sWhatsNew timeoutMinus sThemeDark" data-left="sPage0" data-right="sPage2">2</button><button id="sPage2" class="page-button focusable" data-settings-page="2" data-up="sCheck timeoutPlus sThemeLight" data-left="sPage1">3</button></nav>
+    <nav class="settings-pager"><button id="sPage0" class="page-button focusable selected" data-settings-page="0" data-up="sEnglish sSupport sDevices sPromo" data-right="sPage1">1</button><button id="sPage1" class="page-button focusable" data-settings-page="1" data-up="sWhatsNew timeoutMinus sThemeDark" data-left="sPage0" data-right="sPage2">2</button><button id="sPage2" class="page-button focusable" data-settings-page="2" data-up="sCheck timeoutPlus sThemeLight" data-left="sPage1" data-right="sPage3">3</button><button id="sPage3" class="page-button focusable hidden" data-settings-page="3" data-up="dToggle dInfo" data-left="sPage2">4</button></nav>
   </div>
   </div>
 
@@ -198,8 +200,7 @@
   </div>
 
   <div id="appFilterScreen" class="screen child-screen hidden">
-    <header class="screen-header"><button class="header-icon focusable back-button"><svg><use xlink:href="#i-back"></use></svg></button><h1 data-i18n="app_filter_title">Приложения VPN</h1></header>
-    <div class="af-modes"><button class="af-mode focusable" data-mode="off" data-i18n="app_filter_mode_off"></button></div>
+    <header class="screen-header"><button class="header-icon focusable back-button"><svg><use xlink:href="#i-back"></use></svg></button><h1 class="grow" data-i18n="app_filter_title">Приложения VPN</h1><div class="af-modes"><button class="af-mode focusable" data-mode="off" data-i18n="app_filter_mode_off"></button></div></header>
     <div id="afBanner" class="af-banner hidden" data-i18n="app_filter_reconnect_hint"></div>
     <div id="afCard" class="af-card"></div>
   </div>
@@ -209,6 +210,8 @@
   <script src="strings.js"></script>
   <script src="build-info.js"></script>
   <script src="assets-index.js"></script>
+  <script src="workshop.js"></script>
+  <script src="newyear.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

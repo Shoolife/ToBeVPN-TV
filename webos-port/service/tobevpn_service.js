@@ -58,6 +58,75 @@ function safeLog(message) {
   try { fs.appendFileSync(STATE + '/service.log', new Date().toISOString() + ' ' + safe + '\n'); } catch (ignore) {}
 }
 
+/* DiagnosticLogManager.kt for webOS: a narrow journal of the app's own
+   technical events, written only while the diagnostic mode is on and
+   collecting was started by hand. One file per day up to 10 MB, the last 7
+   days kept. No traffic contents, addresses, tokens, account IDs or server
+   addresses (any IPv4 written by mistake is masked). */
+var DIAG_DIR = STATE + '/diag';
+var DIAG_STATE_FILE = STATE + '/diag.json';
+var DIAG_MAX_BYTES = 10 * 1024 * 1024;
+var DIAG_KEEP = 7;
+var DIAG_NAME = /^\d{4}-\d{2}-\d{2}\.log$/;
+var diagState = null;
+function diagLoad() { if (!diagState) { diagState = readJson(DIAG_STATE_FILE, { enabled: false, collecting: false }); } return diagState; }
+function diagPad(n) { return n < 10 ? '0' + n : String(n); }
+function diagDay(d) { return d.getFullYear() + '-' + diagPad(d.getMonth() + 1) + '-' + diagPad(d.getDate()); }
+function diagFiles() {
+  var out = [];
+  try {
+    fs.readdirSync(DIAG_DIR).forEach(function (name) {
+      if (!DIAG_NAME.test(name)) { return; }
+      try { out.push({ name: name, date: name.slice(0, 10), size: fs.statSync(DIAG_DIR + '/' + name).size }); } catch (ignore) {}
+    });
+  } catch (ignore) {}
+  out.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+  return out;
+}
+function diagPrune() { diagFiles().slice(DIAG_KEEP).forEach(function (f) { try { fs.unlinkSync(DIAG_DIR + '/' + f.name); } catch (ignore) {} }); }
+function diagWrite(event, force) {
+  var s = diagLoad(); if (!force && !(s.enabled && s.collecting)) { return; }
+  try {
+    ensureDir(DIAG_DIR);
+    var now = new Date(); var file = DIAG_DIR + '/' + diagDay(now) + '.log'; var size = 0;
+    try { size = fs.statSync(file).size; } catch (ignore) {}
+    if (size >= DIAG_MAX_BYTES) { return; }
+    var ms = now.getMilliseconds();
+    var line = diagPad(now.getHours()) + ':' + diagPad(now.getMinutes()) + ':' + diagPad(now.getSeconds()) + '.' + (ms < 100 ? (ms < 10 ? '00' : '0') : '') + ms + ' ' +
+      String(event).replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>').replace(/(access_token|refresh_token|authorization)[^,\s]*/ig, '$1=<redacted>');
+    fs.appendFileSync(file, line + '\n', { mode: 384 });
+    if (!size) { diagPrune(); }
+  } catch (ignore) {}
+}
+function diag(event) { diagWrite(event, false); }
+function diagSnapshot() {
+  var s = diagLoad(); var files = diagFiles(); var today = diagDay(new Date()); var current = null;
+  files.forEach(function (f) { if (f.date === today) { current = f; } });
+  return { enabled: !!s.enabled, collecting: !!(s.enabled && s.collecting), current: current, logs: files };
+}
+function diagSetMode(enabled) {
+  var s = diagLoad();
+  if (!enabled && s.collecting) { diagWrite('Diagnostics: collection stopped (mode off)'); }
+  s.enabled = !!enabled; if (!s.enabled) { s.collecting = false; }
+  writeJson(DIAG_STATE_FILE, s); return diagSnapshot();
+}
+function diagSetCollecting(on) {
+  var s = diagLoad(); if (!s.enabled) { return diagSnapshot(); }
+  if (on && !s.collecting) { s.collecting = true; writeJson(DIAG_STATE_FILE, s); diag('Diagnostics: collection started · ToBeVPN ' + APP_VERSION + ' · webOS'); }
+  else if (!on && s.collecting) { diag('Diagnostics: collection stopped'); s.collecting = false; writeJson(DIAG_STATE_FILE, s); }
+  return diagSnapshot();
+}
+function diagRead(name) {
+  if (!DIAG_NAME.test(String(name || ''))) { throw new Error('Unknown log'); }
+  var text = ''; try { text = fs.readFileSync(DIAG_DIR + '/' + name, 'utf8'); } catch (ignore) {}
+  return { name: name, text: text };
+}
+function diagDelete(name) {
+  if (!DIAG_NAME.test(String(name || ''))) { throw new Error('Unknown log'); }
+  try { fs.unlinkSync(DIAG_DIR + '/' + name); } catch (ignore) {}
+  return diagSnapshot();
+}
+
 function run(bin, args, timeout) {
   var result = child.spawnSync(bin, args || [], { timeout: timeout || 20000, encoding: 'utf8' });
   return {
@@ -905,7 +974,7 @@ Controller.prototype.startTunnelHealth = function (index, server) {
   this.health = watch;
   function alive() { return self.health === watch && self.connectedIndex === index; }
   function later(ms, fn) { watch.timers.push(setTimeout(function () { if (alive()) { fn(); } }, ms)); }
-  function confirmHealthy() { self.recordTunnelHealthy(server); if (!watch.succeeded) { watch.succeeded = true; self.recordConnectionSuccess(server); } }
+  function confirmHealthy() { self.recordTunnelHealthy(server); if (!watch.succeeded) { watch.succeeded = true; diag('Tunnel: first check passed'); self.recordConnectionSuccess(server); } }
   // Downlink counter, once a second; probe responses are not evidence.
   watch.timers.push(setInterval(function () {
     if (!alive()) { return; }
@@ -914,7 +983,7 @@ Controller.prototype.startTunnelHealth = function (index, server) {
     if (delta <= 0) { return; }
     watch.totalDown += delta;
     if (!watch.probing) { watch.rxSinceProbe += delta; watch.lastDownAt = Date.now(); }
-    if (!watch.trafficConfirmed && watch.totalDown >= QUALITY_DOWNLINK_CONFIRM_BYTES) { watch.trafficConfirmed = true; self.recordTraffic(server, watch.totalDown); }
+    if (!watch.trafficConfirmed && watch.totalDown >= QUALITY_DOWNLINK_CONFIRM_BYTES) { watch.trafficConfirmed = true; diag('Tunnel: downlink traffic confirmed'); self.recordTraffic(server, watch.totalDown); }
   }, 1000));
   function probeWithRetries(attempts, targets, callback) {
     var startedAt = Date.now(); var evidence = { bytes: watch.rxSinceProbe, at: watch.lastDownAt };
@@ -931,7 +1000,7 @@ Controller.prototype.startTunnelHealth = function (index, server) {
     probeWithRetries(3, TUNNEL_PROBE_TARGETS, function (ok, startedAt, evidence) {
       var liveness = !ok && evidence.bytes >= MIN_DOWNLINK_BYTES && evidence.at > 0 && evidence.at <= startedAt && startedAt - evidence.at <= RECENT_DOWNLINK_GRACE_MS;
       if (ok || liveness) { watch.failures = 0; confirmHealthy(); }
-      else { watch.failures += 1; if (watch.failures >= 2) { watch.failures = 0; self.recordTunnelFailure(server); safeLog('Tunnel validation confirmed failure: index ' + index); } }
+      else { watch.failures += 1; if (watch.failures >= 2) { watch.failures = 0; self.recordTunnelFailure(server); safeLog('Tunnel validation confirmed failure: index ' + index); diag('Tunnel: check failed twice in a row'); } }
       later(30000, periodic);
     });
   }
@@ -941,7 +1010,7 @@ Controller.prototype.startTunnelHealth = function (index, server) {
     watch.timers.push(cap);
     probeWithRetries(1, TUNNEL_STARTUP_PROBE_TARGETS, function (ok) {
       if (done) { return; } done = true; clearTimeout(cap);
-      if (ok) { confirmHealthy(); } else { self.recordTunnelFailure(server); safeLog('Startup tunnel validation failed: index ' + index); }
+      if (ok) { confirmHealthy(); } else { self.recordTunnelFailure(server); safeLog('Startup tunnel validation failed: index ' + index); diag('Tunnel: startup check failed'); }
       later(30000, periodic);
     });
   });
@@ -963,8 +1032,9 @@ Controller.prototype.syncSubscription = function (timeoutMs) {
   this.deadline = Date.now() + (timeoutMs || 4000);
   var synced = true;
   try { this.resolveSubscriptionUrl(); this.syncAccount(); this.saveSession(); }
-  catch (error) { synced = false; safeLog('Subscription sync stopped: ' + error.message); }
+  catch (error) { synced = false; safeLog('Subscription sync stopped: ' + error.message); diag('Subscription: sync failed: ' + error.message); }
   this.deadline = null;
+  if (synced) { diag('Subscription: synced'); }
   return { synced: synced };
 };
 
@@ -1031,6 +1101,9 @@ Controller.prototype.pingServers = function (timeoutSeconds, force, callback, on
   });
   var left = tcp.length + core.length;
   function finish() {
+    var got = []; Object.keys(byKey).forEach(function (k) { if (byKey[k].ping > 0) { got.push(byKey[k].ping); } });
+    got.sort(function (a, b) { return a - b; });
+    diag('Ping: ' + got.length + ' of ' + Object.keys(byKey).length + ' servers answered' + (got.length ? ' · best ' + got[0] + ' ms · median ' + got[Math.floor(got.length / 2)] + ' ms' : '') + ' · timeout ' + timeoutMs + ' ms');
     callback({ pings: self.servers.map(function (server) { var entry = byKey[endpointKey(server)]; return entry && entry.ping !== undefined ? entry.ping : 0; }) });
   }
   if (!left) { return finish(); }
@@ -1086,6 +1159,7 @@ Controller.prototype.startProfileCheck = function (timeoutSeconds, force, onlyMi
     left -= 1;
     if (!left) {
       if (self.networkKey() !== check.network) {
+        diag('Network: physical network changed during the server check');
         // The network changed during the check: its results are void.
         Object.keys(check.results).forEach(function (k) { check.results[k] = -1; delete self.profileCache[k]; });
         safeLog('Server profile results discarded after network change');
@@ -1219,7 +1293,7 @@ SpeedTest.prototype.download = function (provider, callback) {
 };
 SpeedTest.prototype.run = function () {
   var self = this; var order = [];
-  function fail(error) { self.state = { phase: 'Done', ping: 0, downloadSpeed: 0, currentSpeed: 0, progress: 0, error: error, viaVpn: self.viaVpn }; self.onFinish(null); }
+  function fail(error) { diag('Speed test: failed: ' + error); self.state = { phase: 'Done', ping: 0, downloadSpeed: 0, currentSpeed: 0, progress: 0, error: error, viaVpn: self.viaVpn }; self.onFinish(null); }
   (function preflight(i) {
     if (self.cancelled) { return; }
     if (i >= SPEED_PROVIDERS.length) { return fail('speed_no_connection'); }
@@ -1244,6 +1318,7 @@ SpeedTest.prototype.run = function () {
         if (self.cancelled) { return; }
         if (!(result.mbps > 0) || result.rejected) { return tryProvider(i + 1); }
         self.state.phase = 'Done'; self.state.downloadSpeed = result.mbps; self.state.currentSpeed = result.mbps; self.state.progress = 1; self.state.error = null;
+        diag('Speed test: ' + Number(result.mbps).toFixed(1) + ' Mbit/s · ping ' + self.state.ping + ' ms · ' + (self.viaVpn ? 'via VPN' : 'direct'));
         self.onFinish({ timestamp: Date.now(), download: result.mbps, ping: self.state.ping, viaVpn: self.viaVpn });
       });
     });
@@ -1331,7 +1406,7 @@ Controller.prototype.refreshProfile = function () {
   var headerFile = STATE + '/profile.headers';
   var response = this.curl('GET', target, null, null, headers, 20, headerFile);
   this.readUserInfo(headerFile);
-  if (response.status >= 300) { throw new Error('Профиль вернул HTTP ' + response.status); }
+  if (response.status >= 300) { diag('Servers: profile HTTP ' + response.status); throw new Error('Профиль вернул HTTP ' + response.status); }
   var body = response.body.raw !== undefined ? response.body.raw : JSON.stringify(response.body);
   var parsed = [];
   parseProfileLinks(body).forEach(function (link) {
@@ -1340,7 +1415,8 @@ Controller.prototype.refreshProfile = function () {
       if (server.uuid !== '00000000-0000-0000-0000-000000000000' && server.address !== '127.0.0.1' && server.address !== '0.0.0.0') { parsed.push(server); }
     } catch (ignore) {}
   });
-  if (!parsed.length) { throw new Error('В подписке нет совместимых серверов'); }
+  if (!parsed.length) { diag('Servers: profile has no compatible servers'); throw new Error('В подписке нет совместимых серверов'); }
+  diag('Servers: profile refreshed, ' + parsed.length + ' servers');
   this.servers = parsed;
   this.saveServers();
   return { servers: this.servers.map(publicServer) };
@@ -1469,6 +1545,7 @@ Controller.prototype.saveSessionLog = function () {
     try { bytes += parseInt(fs.readFileSync('/sys/class/net/tobe0/statistics/' + name, 'utf8'), 10) || 0; } catch (ignore) {}
   });
   var seconds = Math.floor((Date.now() - this.connectedSince) / 1000);
+  diag('VPN: session ended · ' + seconds + ' s · ' + (bytes / 1048576).toFixed(1) + ' MB' + (seconds > 0 ? ' · avg ' + (bytes * 8 / seconds / 1e6).toFixed(2) + ' Mbit/s' : ''));
   if (bytes <= 0 && seconds <= 0) { return; }
   var log = readJson(TRAFFIC_LOG_FILE, []);
   log.push({ bytes: bytes, seconds: seconds, timestamp: Math.floor(this.connectedSince / 1000), server: this.connectedName || '' });
@@ -1477,6 +1554,7 @@ Controller.prototype.saveSessionLog = function () {
 };
 
 Controller.prototype.disconnect = function (keepError) {
+  if (this.connectedIndex !== null && this.connectedIndex !== undefined) { diag('VPN: disconnecting' + (keepError && this.lastError ? ' after an error' : '')); }
   this.stopTunnelHealth();
   try { this.saveSessionLog(); } catch (logError) { safeLog('Session log skipped: ' + logError.message); }
   this.cleanupPolicy();
@@ -1498,6 +1576,7 @@ Controller.prototype.connectResolved = function (index, server, ips) {
   fs.writeFileSync(XRAY_PID, String(xray.pid) + '\n', { mode: 384 });
   sleep(2);
   if (!this.pidAlive(xray.pid)) { throw new Error('Xray не запустился'); }
+  diag('Core: Xray started');
   var hevText = "misc:\n  log-level: 'warn'\n  task-stack-size: 24576\n  tcp-buffer-size: 4096\n  max-session-count: 768\ntunnel:\n  name: 'tobe0'\n  mtu: 1500\n  ipv4: '198.18.0.1'\n  ipv6: ''\n  icmp: 'reply'\nsocks5:\n  address: '127.0.0.1'\n  port: " + SOCKS_PORT + "\n  udp: 'udp'\n";
   fs.writeFileSync(HEV_CONFIG, hevText, { mode: 384 });
   var hevFd = fs.openSync(STATE + '/hev.log', 'a');
@@ -1505,12 +1584,15 @@ Controller.prototype.connectResolved = function (index, server, ips) {
   fs.writeFileSync(HEV_PID, String(hev.pid) + '\n', { mode: 384 });
   sleep(2);
   if (!this.pidAlive(hev.pid) || run(IP, ['link', 'show', 'tobe0']).status !== 0) { throw new Error('TUN-интерфейс не запустился'); }
+  diag('Tunnel: TUN interface up');
   this.installRoutes(ips);
+  diag('Tunnel: routes installed');
   sleep(1);
   if (!this.pidAlive(xray.pid) || !this.pidAlive(hev.pid)) { throw new Error('VPN-процесс неожиданно остановился'); }
   this.connectedIndex = index; this.connectedName = server.name || server.address; this.lastError = '';
   this.connectedSince = Date.now();
   safeLog('Connected to server index ' + index);
+  diag('VPN: connected to server #' + index);
   this.startTunnelHealth(index, server);
   return this.publicStatus();
 };
@@ -1521,14 +1603,16 @@ Controller.prototype.connect = function (index, callback) {
   index = parseInt(index, 10);
   var server = this.servers[index];
   if (!server) { return callback(new Error('Неизвестный сервер')); }
+  diag('VPN: connecting to server #' + index + ' (' + (server.protocol || '?') + ', ' + (server.network || 'tcp') + ')');
   if (/^\d+\.\d+\.\d+\.\d+$/.test(server.address)) {
     try { return callback(null, this.connectResolved(index, server, [server.address])); }
-    catch (error) { this.lastError = error.message; this.disconnect(true); this.recordConnectionFailure(server); return callback(error); }
+    catch (error) { diag('VPN: connection failed: ' + error.message); this.lastError = error.message; this.disconnect(true); this.recordConnectionFailure(server); return callback(error); }
   }
   dns.resolve4(server.address, function (error, addresses) {
-    if (error || !addresses || !addresses.length) { self.recordConnectionFailure(server); return callback(new Error('Не удалось определить адрес VPN-сервера')); }
+    if (error || !addresses || !addresses.length) { diag('VPN: DNS lookup of the server failed'); self.recordConnectionFailure(server); return callback(new Error('Не удалось определить адрес VPN-сервера')); }
+    diag('VPN: server resolved (' + addresses.length + ' address' + (addresses.length === 1 ? '' : 'es') + ')');
     try { callback(null, self.connectResolved(index, server, unique(addresses))); }
-    catch (connectError) { self.lastError = connectError.message; self.disconnect(true); self.recordConnectionFailure(server); callback(connectError); }
+    catch (connectError) { diag('VPN: connection failed: ' + connectError.message); self.lastError = connectError.message; self.disconnect(true); self.recordConnectionFailure(server); callback(connectError); }
   });
 };
 
@@ -1596,6 +1680,11 @@ function handle(request, response) {
     try { if (chunks.length) { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } } catch (ignore) {}
     try {
       if (request.method === 'GET' && parsed.pathname === '/api/status') { return send(response, 200, app.publicStatus()); }
+      if (request.method === 'GET' && parsed.pathname === '/api/diag') { return send(response, 200, diagSnapshot()); }
+      if (request.method === 'POST' && parsed.pathname === '/api/diag/mode') { return send(response, 200, diagSetMode(body.enabled === true)); }
+      if (request.method === 'POST' && parsed.pathname === '/api/diag/collect') { return send(response, 200, diagSetCollecting(body.on === true)); }
+      if (request.method === 'GET' && parsed.pathname === '/api/diag/log') { return send(response, 200, diagRead(first(parsed.query, 'name'))); }
+      if (request.method === 'POST' && parsed.pathname === '/api/diag/delete') { return send(response, 200, diagDelete(body.name)); }
       if (request.method === 'GET' && parsed.pathname === '/api/pair/status') { return send(response, 200, app.pairStatus(first(parsed.query, 'code'))); }
       if (request.method === 'GET' && parsed.pathname === '/api/profile') { return send(response, 200, app.refreshProfile()); }
       if (request.method === 'POST' && parsed.pathname === '/api/speedtest/start') { return send(response, 200, app.startSpeedTest()); }

@@ -287,7 +287,7 @@
       shield.setAttribute('opacity', progressOf(t, 0, 600));
       trail.setAttribute('opacity', progressOf(t, 450, 600)); trail.setAttribute('transform', 'translate(' + (-576 * shift) + ' 0)');
       main.setAttribute('opacity', progressOf(t, 450, 600)); main.setAttribute('transform', 'translate(' + (-960 * shift) + ' 0)');
-      textEl.style.opacity = text; textEl.style.webkitTransform = 'translateY(' + (40 * (1 - text)) + 'px)'; textEl.style.transform = textEl.style.webkitTransform;
+      textEl.style.opacity = text; textEl.style.webkitTransform = 'translate3d(0,' + (40 * (1 - text)) + 'px,0)'; textEl.style.transform = textEl.style.webkitTransform;
       glow.style.opacity = pulse;
       splash.style.opacity = 1 - progressOf(t, 2400, 450);
       if (t < 2850) { raf(frame); } else { splash.parentNode.removeChild(splash); splashFinished = true; revealApp(); }
@@ -811,24 +811,57 @@
   }
   function renderStatsBody() {
     var data = renderStats(currentStatus || {}); var body = byId('statsBody'); var i;
-    if (!data.stats.length) { html('statsBody', '<div class="stats-empty">' + t('stats_no_data') + '</div>'); return; }
+    if (!data.stats.length) { html('statsChartBox', ''); html('statsBody', '<div class="stats-empty">' + t('stats_no_data') + '</div>'); return; }
     var titles = [t('stats_today_by_hour'), t('stats_week_by_day'), t('stats_month_by_week')];
     var max = 1; for (i = 0; i < data.stats.length; i += 1) { max = Math.max(max, data.stats[i].totalBytes); }
     var rows = '';
     for (i = 0; i < data.stats.length; i += 1) {
       var s = data.stats[i];
-      rows += '<div class="stat-row"><div class="stat-row-head"><span class="stat-row-copy"><strong>' + periodLabel(s.period) + '</strong><small>' + plural('stats_sessions_short', s.sessions) + '  •  ' + formatStatsTime(s.totalSeconds) + '</small></span><b>' + formatBytesStats(s.totalBytes) + '</b></div><div class="stat-bar">' + (s.totalBytes > 0 ? '<i style="width:' + (Math.min(1, s.totalBytes / max) * 100) + '%"></i>' : '') + '</div></div>';
+      rows += '<div class="stat-row focusable" tabindex="0" data-period="' + s.period + '"><div class="stat-row-head"><span class="stat-row-copy"><strong>' + periodLabel(s.period) + '</strong><small>' + plural('stats_sessions_short', s.sessions) + '  •  ' + formatStatsTime(s.totalSeconds) + '</small></span><b>' + formatBytesStats(s.totalBytes) + '</b></div><div class="stat-bar">' + (s.totalBytes > 0 ? '<i style="width:' + (Math.min(1, s.totalBytes / max) * 100) + '%"></i>' : '') + '</div></div>';
     }
-    body.innerHTML = '<div id="chartCard" class="chart-card"><svg id="chartSvg"></svg></div><div class="stats-period-title">' + titles[statsPeriod] + '</div><div class="stats-list-box"><div id="statsList" class="scroll-list">' + rows + '</div><span class="scroll-fade top"></span><span class="scroll-fade bottom"></span><svg class="scroll-cue top"><use xlink:href="#i-arrow-up"></use></svg><svg class="scroll-cue bottom"><use xlink:href="#i-arrow-down"></use></svg></div>';
+    // StatsScreen.kt 1.0.39: the chart under the totals on the left, the period's rows on the right.
+    html('statsChartBox', '<div id="chartCard" class="chart-card focusable" tabindex="0"><svg id="chartSvg"></svg></div>');
+    statsPicked = null;
+    body.innerHTML = '<div class="stats-period-title">' + titles[statsPeriod] + '</div><div class="stats-list-box"><div id="statsList" class="scroll-list">' + rows + '</div><span class="scroll-fade top"></span><span class="scroll-fade bottom"></span><svg class="scroll-cue top"><use xlink:href="#i-arrow-up"></use></svg><svg class="scroll-cue bottom"><use xlink:href="#i-arrow-down"></use></svg></div>';
     // Column: the 220dp chart (with 4dp vertical padding) takes what is left, then the title, then the list.
-    var room = body.clientHeight; var chartOuter = Math.min(440, room);
+    var room = byId('statsChartBox').clientHeight; var chartOuter = room;
     byId('chartCard').style.height = Math.max(0, chartOuter - 16) + 'px';
     if (chartOuter < 16) { byId('chartCard').style.margin = (chartOuter / 2) + 'px 0'; }
     updateCues(byId('statsList'));
+    bindStatsPicking();
     chartAnimStart = now(); chartData = data;
     (function frame() { var t = now() - chartAnimStart; drawChart(progressOf(t, 0, 750)); if (t < 760 && currentScreen === 'stats') { raf(frame); } }());
   }
   var chartData = null;
+  /* StatsScreen.kt 1.0.39: a bar picked on the chart with ◀ ▶ (only bars that
+     have a row) or a row picked with OK: the bar is outlined, the others dim,
+     the row glides into view and lights up. Past the last bar focus goes on to the rows. */
+  var statsPicked = null;
+  function pickableSlots() { var out = []; var i; if (!chartData) { return out; } for (i = 0; i < chartData.slots.length; i += 1) { if (chartData.slots[i].sessions > 0) { out.push(chartData.slots[i].period); } } return out; }
+  function pickStats(period, fromRow) {
+    statsPicked = period; drawChart(1);
+    var rows = document.querySelectorAll('#statsList .stat-row'); var i; var hit = null;
+    for (i = 0; i < rows.length; i += 1) { var on = Number(rows[i].getAttribute('data-period')) === period; toggleClass(rows[i], 'picked', on); if (on) { hit = rows[i]; } }
+    if (hit && !fromRow) { keepVisible(byId('statsList'), hit); }
+  }
+  function bindStatsPicking() {
+    var card = byId('chartCard'); if (!card) { return; }
+    card.onfocus = function () { var p = pickableSlots(); if (statsPicked === null && p.length) { pickStats(p[p.length - 1]); } };
+    card.onkeydown = function (e) {
+      if (e.keyCode !== 37 && e.keyCode !== 39) { return; }
+      var p = pickableSlots(); var at = p.indexOf(statsPicked);
+      if (e.keyCode === 39) {
+        if (at < p.length - 1) { pickStats(p[at + 1]); }
+        else { var row = document.querySelector('#statsList .stat-row.picked') || document.querySelector('#statsList .stat-row'); if (row) { focusEl(row); } }
+      } else if (at > 0) { pickStats(p[at - 1]); }
+      e.preventDefault(); e.stopPropagation();
+    };
+    var rows = document.querySelectorAll('#statsList .stat-row'); var i;
+    for (i = 0; i < rows.length; i += 1) {
+      rows[i].onclick = function () { pickStats(Number(this.getAttribute('data-period')), true); };
+      rows[i].onfocus = function () { keepVisible(byId('statsList'), this); };
+    }
+  }
   function drawChart(progress) {
     var card = byId('chartCard'); if (!card || !chartData) { return; }
     var w = card.clientWidth; var h = card.clientHeight; var svg = byId('chartSvg');
@@ -850,8 +883,10 @@
         var isMax = i === maxIndex; var topColor = isMax ? '76,175,80' : '33,150,243'; var bottomA = isMax ? 0.2 : 0.18;
         out += '<defs><linearGradient id="bar' + i + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + bt + '" x2="0" y2="' + bottom + '"><stop offset="0" stop-color="rgb(' + topColor + ')"/><stop offset="1" stop-color="rgb(' + topColor + ')" stop-opacity="' + bottomA + '"/></linearGradient></defs>';
         out += '<rect x="' + (x - 4) + '" y="' + (bt - 4) + '" width="' + (bw + 8) + '" height="' + (bh + 4) + '" rx="12" fill="rgb(' + topColor + ')" fill-opacity="0.12"/>';
-        out += '<rect x="' + x + '" y="' + bt + '" width="' + bw + '" height="' + bh + '" rx="8" fill="url(#bar' + i + ')"/>';
-        if (isMax && progress > 0.95) { out += '<rect x="' + x + '" y="' + bt + '" width="' + bw + '" height="' + bh + '" rx="8" fill="none" stroke="#4caf50" stroke-width="3"/>'; }
+        var dim = statsPicked !== null && slots[i].period !== statsPicked;
+        out += '<rect x="' + x + '" y="' + bt + '" width="' + bw + '" height="' + bh + '" rx="8" fill="url(#bar' + i + ')"' + (dim ? ' fill-opacity="0.4"' : '') + '/>';
+        if (statsPicked !== null && slots[i].period === statsPicked && progress > 0.95) { out += '<rect x="' + (x - 2) + '" y="' + (bt - 2) + '" width="' + (bw + 4) + '" height="' + (bh + 4) + '" rx="10" fill="none" stroke="#fff" stroke-width="4"/>'; }
+        else if (isMax && progress > 0.95 && statsPicked === null) { out += '<rect x="' + x + '" y="' + bt + '" width="' + bw + '" height="' + bh + '" rx="8" fill="none" stroke="#4caf50" stroke-width="3"/>'; }
       }
       var label = slotLabel(slots[i], i);
       if (label) { out += '<text x="' + (x + bw / 2) + '" y="' + (top + ch + 32) + '" text-anchor="middle" font-size="18" fill="#b0b0b5">' + label + '</text>'; }
@@ -990,6 +1025,9 @@
       cards[i].onfocus = function () { keepVisible(list, this); };
       // SpeedTestHistoryScreen.kt: card right -> its delete button, delete left -> card.
       cards[i].id = 'histCard' + i; dels[i].id = 'histDel' + i; cards[i].setAttribute('data-right', dels[i].id); dels[i].setAttribute('data-left', cards[i].id);
+      // Two to a row (SpeedTestHistoryScreen.kt 1.0.39): across the row card -> delete -> the next card, and back.
+      if (i % 2 === 0 && i + 1 < cards.length) { dels[i].setAttribute('data-right', 'histCard' + (i + 1)); }
+      if (i % 2 === 1) { cards[i].setAttribute('data-left', 'histDel' + (i - 1)); }
       cards[i].onkeydown = function (ev) { if (ev.keyCode === 46) { deleteHistoryEntry(this); } };
       dels[i].onclick = function () { deleteHistoryEntry(this.parentNode); };
     }
@@ -1124,6 +1162,12 @@
     var qrUrl = plan.url || (renewal ? a.renewal_url : '');
     html('purchaseCard', '<h2>' + escapeHtml(plan.title) + '</h2>' + (plan.original ? priceDiscountHtml(plan.original, plan.discount) : '') + '<span class="purchase-price">' + escapeHtml(plan.price) + '</span><span class="purchase-description">' + escapeHtml(plan.description) + '</span><button class="purchase-button focusable"><span>' + emojiHtml(label) + '</span></button><span class="purchase-hint">' + t('subscription_sync_hint') + '</span>');
     var buy = document.querySelector('.purchase-button');
+    // SubscriptionScreen.kt 1.0.39: the short label when the long one takes two lines
+    // (the plan's name is on the card anyway), and the hint whole or not at all.
+    var buySpan = buy.firstChild; var oneLine = parseFloat(window.getComputedStyle(buySpan).lineHeight) || 36 * 1.25;
+    if (buySpan.offsetHeight > oneLine * 1.5) { buySpan.innerHTML = emojiHtml(t(renewal ? 'renew_plan_short' : (paid ? 'change_plan_short' : 'buy_plan_short'), plan.price)); }
+    var card = byId('purchaseCard'); var hint = card.querySelector('.purchase-hint');
+    if (hint && card.scrollHeight > card.clientHeight + 1) { hint.style.display = 'none'; }
     buy.onclick = function () { if (qrUrl) { showQr(qrUrl); } };
     layoutTabs();
     var tabs = document.querySelectorAll('.tariff-tab');
@@ -1218,10 +1262,11 @@
     var buttons = document.querySelectorAll('[data-settings-page]'); var j; var previous = settingsPage;
     var oldEl = byId('settingsPage' + previous); var newEl = byId('settingsPage' + page);
     var animate = previous !== page && currentScreen === 'settings' && !oldEl.className.match(/hidden/) ;
-    for (j = 0; j < 3; j += 1) { if (j !== page && !(animate && j === previous)) { toggleClass(byId('settingsPage' + j), 'hidden', true); } toggleClass(buttons[j], 'selected', j === page); }
+    for (j = 0; j < buttons.length; j += 1) { if (j !== page && !(animate && j === previous)) { toggleClass(byId('settingsPage' + j), 'hidden', true); } toggleClass(buttons[j], 'selected', j === page); }
     removeClass(newEl, 'hidden'); settingsPage = page;
     if (page === 0) { byId('aboutCard').style.height = byId('settingsLeft0').offsetHeight + 'px'; }
     if (page === 1) { renderTimeout(); }
+    if (page === 3) { renderDiag(); }
     if (animate) {
       // AnimatedContent: slide by the full width in 260 ms, fade in 180 ms.
       var dir = page > previous ? 1 : -1; var width = newEl.parentNode.clientWidth;
@@ -1531,8 +1576,8 @@
   }
   function fitText(el, max, min) { var size = max; el.style.fontSize = size + 'px'; while (size > min && el.scrollWidth > el.clientWidth + 1) { size -= 1; el.style.fontSize = size + 'px'; } }
 
-  /* What is new on webOS in 1.0.38 (Android TV keeps its 1.0.37 list). */
-  var whatsNew = [['i-route', 'whats_new_webos_routes_v1038']];
+  /* What is new on webOS in 1.0.39. */
+  var whatsNew = [['i-sparkle', 'whats_new_webos_newyear_v1039'], ['i-gift', 'whats_new_workshop_v1039'], ['i-star', 'whats_new_year_summary_v1039']];
   function showWhatsNew() {
     var items = ''; var i;
     for (i = 0; i < whatsNew.length; i += 1) { items += '<div class="wn-item"><span class="wn-item-icon"><svg><use xlink:href="#' + whatsNew[i][0] + '"></use></svg></span><span class="wn-item-copy"><b>' + escapeHtml(t(whatsNew[i][1] + '_title')) + '</b><span>' + escapeHtml(t(whatsNew[i][1] + '_desc')) + '</span></span></div>'; }
@@ -1711,23 +1756,33 @@
     for (i = 0; i < list.length; i += 1) { var dev = list[i]; var mine = self && (String(dev.device_id || '').toLowerCase() === self || String(dev.hwid || '').toLowerCase() === self); if (mine && !current) { current = dev; } else { others.push(dev); } }
     var count = d.current_count != null ? d.current_count : list.length; var max = d.max_devices || 0;
     var focusedId = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute('data-device') : null;
-    var out = headerHtml('devices_title', 'devRefresh');
-    out += '<div class="dev-counter"><b>' + (max === 0 ? count : count + '/' + max) + '</b><span>' + escapeHtml(t(max === 0 ? 'devices_count_unlimited' : 'devices_count')) + '</span></div>';
+    // DevicesScreen.kt 1.0.39: the counter as a pill in the header, a little short of refresh.
+    var pill = '<div class="dev-pill' + (devices.loading ? ' loading' : '') + '"><b>' + (max === 0 ? count : count + '/' + max) + '</b><span>' + escapeHtml(t(max === 0 ? 'devices_count_unlimited' : 'devices_count')) + '</span></div>';
+    var out = headerHtml('devices_title', 'devRefresh').replace('<button id="devRefresh"', pill + '<button id="devRefresh"');
     if (devices.error) { out += '<div class="dev-error">' + escapeHtml(devices.error) + '</div>'; }
     function placeholder(isCurrent) { return '<div class="dev-card skeleton"><span class="ph" style="width:56px;height:56px;border-radius:14px"></span><span class="dev-ph-lines"><span class="ph" style="width:48%;height:34px"></span><span class="ph" style="width:34%;height:26px"></span></span><span class="ph" style="width:' + (isCurrent ? 148 : 208) + 'px;height:' + (isCurrent ? 30 : 68) + 'px;border-radius:20px"></span></div>'; }
     if (devices.loading) { out += '<span class="dev-section">' + escapeHtml(t('devices_this_device')) + '</span>' + placeholder(true); }
     else if (current) { out += '<span class="dev-section">' + escapeHtml(t('devices_this_device')) + '</span>' + deviceCard(current, true); }
     out += '<span class="dev-section">' + escapeHtml(t('devices_other_devices')) + '</span>';
-    if (devices.loading) { var n = Math.max(2, Math.min(3, others.length)); for (i = 0; i < n; i += 1) { out += placeholder(false); } }
+    // The other devices two to a row.
+    if (devices.loading) { var n = Math.max(2, Math.min(4, others.length)); n += n % 2; out += '<div class="dev-grid">'; for (i = 0; i < n; i += 1) { out += placeholder(false); } out += '</div>'; }
     else if (!others.length) { out += '<div class="dev-empty">' + escapeHtml(t('devices_empty')) + '</div>'; }
-    else { for (i = 0; i < others.length; i += 1) { out += deviceCard(others[i], false); } }
+    else { out += '<div class="dev-grid">'; for (i = 0; i < others.length; i += 1) { out += deviceCard(others[i], false); } out += '</div>'; }
     page.innerHTML = '<div class="scroll-inner">' + out + '</div>';
     bindBack(page);
     var refresh = byId('devRefresh'); toggleClass(refresh, 'rotating', devices.loading); refresh.onclick = function () { if (!devices.loading) { loadDevices(); } };
     var buttons = page.querySelectorAll('.dev-unlink');
     // DevicesScreen.kt focusProperties: header -> first device, devices chain up/down.
     var devBack = page.querySelector('.back-button'); devBack.id = 'devBack';
-    for (var b = 0; b < buttons.length; b += 1) { buttons[b].id = 'devUnlink' + b; if (b > 0) { buttons[b].setAttribute('data-up', 'devUnlink' + (b - 1)); } if (b < buttons.length - 1) { buttons[b].setAttribute('data-down', 'devUnlink' + (b + 1)); } }
+    // The grid: up/down by a row (the last row may hold one card: down from its neighbour above goes to it), left/right within the row.
+    var lastB = buttons.length - 1;
+    for (var b = 0; b < buttons.length; b += 1) {
+      buttons[b].id = 'devUnlink' + b;
+      buttons[b].setAttribute('data-up', b >= 2 ? 'devUnlink' + (b - 2) : 'devRefresh');
+      buttons[b].setAttribute('data-down', b + 2 <= lastB ? 'devUnlink' + (b + 2) : (Math.floor(b / 2) < Math.floor(lastB / 2) ? 'devUnlink' + lastB : 'cancel'));
+      buttons[b].setAttribute('data-left', b % 2 === 1 ? 'devUnlink' + (b - 1) : 'cancel');
+      buttons[b].setAttribute('data-right', b % 2 === 0 && b < lastB ? 'devUnlink' + (b + 1) : 'cancel');
+    }
     devBack.setAttribute('data-right', 'devRefresh'); devBack.setAttribute('data-down', buttons.length ? 'devUnlink0' : 'devRefresh');
     refresh.setAttribute('data-left', 'devBack'); refresh.setAttribute('data-down', buttons.length ? 'devUnlink0' : 'devBack');
     for (i = 0; i < buttons.length; i += 1) {
@@ -1855,11 +1910,13 @@
   /* SupportScreen.kt */
   var faqKeys = ['connect', 'connecting_check', 'slow', 'server', 'stats', 'pay', 'activate', 'discount', 'devices', 'app_filter', 'referrals', 'updates', 'diagnostics', 'privacy', 'support_details'];
   function renderSupport() {
-    var list = byId('faqList'); var out = ''; var i;
+    // SupportScreen.kt 1.0.39: two columns, the first half of the questions on the left; a card opens within its column.
+    var list = byId('faqList'); var out = ''; var i; var half = Math.ceil(faqKeys.length / 2);
     for (i = 0; i < faqKeys.length; i += 1) {
+      if (i === 0) { out += '<div class="faq-cols"><div class="faq-col">'; } else if (i === half) { out += '</div><div class="faq-col">'; }
       out += '<div class="faq-card focusable" tabindex="0"><div class="faq-q"><b>' + escapeHtml(t('faq_q_' + faqKeys[i])) + '</b><i><svg><use xlink:href="#i-expand"></use></svg></i></div><div class="faq-a"><p>' + escapeHtml(t('faq_a_' + faqKeys[i])) + '</p></div></div>';
     }
-    list.innerHTML = out + '<div style="height:12px"></div>';
+    list.innerHTML = out + '</div></div><div style="height:12px"></div>';
     var cards = list.getElementsByClassName('faq-card');
     for (i = 0; i < cards.length; i += 1) {
       cards[i].onclick = function () {
@@ -2052,6 +2109,118 @@
     html('afCard', '<div class="af-summary">' + escapeHtml(t('app_filter_subtitle_off')) + '</div><div class="af-text">' + escapeHtml(t('app_filter_off_explainer').replace(/\s*[^.]*(другой режим|another mode|different mode)[^.]*\.\s*$/i, '')) + '</div>');
   }
 
+
+  /* DiagnosticCard (AboutScreen.kt / SettingsScreen.kt): holding OK on the
+     About logo for a second turns the diagnostic mode on or off; while it is
+     on, Settings has a 4th page with the card. The service keeps the journal
+     (/api/diag): one file per day, the last 7, only when collecting was
+     started by hand. */
+  var diag = { enabled: false, collecting: false, current: null, logs: [], busy: false };
+  function loadDiag(done) {
+    request('GET', '/api/diag', null, function (error, r) { if (!error && r) { applyDiag(r); } if (done) { done(); } });
+  }
+  function applyDiag(r) {
+    diag.enabled = !!r.enabled; diag.collecting = !!r.collecting; diag.current = r.current || null; diag.logs = r.logs || [];
+    toggleClass(byId('sPage3'), 'hidden', !diag.enabled);
+    if (!diag.enabled && settingsPage === 3) { showSettingsPage(0); if (currentScreen === 'settings') { byId('sPage0').focus(); } }
+    if (settingsPage === 3) { renderDiag(); }
+    if (diagHistoryEl && diagHistoryEl.parentNode) { renderDiagHistory(); }
+  }
+  function diagDateLabel(isoDay) {
+    var p = isoDay.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return formatDate(d);
+  }
+  function diagSize(bytes) { return formatBytesStats(bytes); }
+  var playIcon = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'; var stopIcon = '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>';
+  function renderDiag() {
+    var card = byId('diagCard'); if (!card) { return; }
+    var focused = document.activeElement && document.activeElement.id;
+    var summary = diag.current ? t('diagnostics_log_summary', diagDateLabel(diag.current.date), diagSize(diag.current.size)) : t('diagnostics_log_empty');
+    card.innerHTML = '<div class="diag-head"><div class="diag-head-copy"><h2>' + escapeHtml(t('diagnostics_title')) + '</h2><span class="diag-status' + (diag.collecting ? ' on' : '') + '">' + escapeHtml(t(diag.collecting ? 'diagnostics_status_collecting' : 'diagnostics_status_stopped')) + '</span></div>' +
+      '<button id="dInfo" class="diag-info focusable" data-up="sBack" data-down="dToggle" data-left="cancel" data-right="cancel"><svg><use xlink:href="#i-info"></use></svg></button></div>' +
+      '<p class="diag-summary">' + escapeHtml(summary) + '</p>' +
+      '<div class="diag-actions"><button id="dToggle" class="diag-btn focusable ' + (diag.collecting ? 'stop' : 'start') + '" data-up="dInfo" data-down="sPage3" data-left="cancel" data-right="dHistory">' + (diag.collecting ? stopIcon : playIcon) + '<span>' + escapeHtml(t(diag.collecting ? 'diagnostics_stop' : 'diagnostics_start')) + '</span></button>' +
+      '<button id="dHistory" class="diag-btn focusable" data-up="dInfo" data-down="sPage3" data-left="dToggle" data-right="cancel"><svg><use xlink:href="#i-history"></use></svg><span>' + escapeHtml(t('diagnostics_history_button')) + '</span></button></div>';
+    byId('dInfo').onclick = showDiagInfo;
+    byId('dToggle').onclick = function () {
+      if (diag.busy) { return; } diag.busy = true;
+      request('POST', '/api/diag/collect', { on: !diag.collecting }, function (error, r) { diag.busy = false; if (!error && r) { applyDiag(r); } else { showToast(t('diagnostics_operation_failed')); } });
+    };
+    byId('dHistory').onclick = showDiagHistory;
+    if (focused && byId(focused) && card.contains(byId(focused))) { byId(focused).focus(); }
+  }
+  function toggleDiagMode() {
+    request('POST', '/api/diag/mode', { enabled: !diag.enabled }, function (error, r) {
+      if (error || !r) { showToast(t('diagnostics_operation_failed')); return; }
+      applyDiag(r); showToast(t(diag.enabled ? 'diagnostics_mode_enabled' : 'diagnostics_mode_disabled'));
+    });
+  }
+  var toastTimer = null;
+  function showToast(message) {
+    var el = byId('appToast');
+    if (!el) { el = document.createElement('div'); el.id = 'appToast'; el.className = 'app-toast'; document.body.appendChild(el); }
+    el.textContent = message; addClass(el, 'shown');
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { removeClass(el, 'shown'); }, 2600);
+  }
+  function showDiagInfo() {
+    var keys = ['diagnostics_info_manual', 'diagnostics_info_persistence', 'diagnostics_info_contents', 'diagnostics_info_daily', 'diagnostics_info_privacy', 'diagnostics_info_share_webos']; var body = ''; var i;
+    for (i = 0; i < keys.length; i += 1) { body += '<p>' + escapeHtml(t(keys[i])) + '</p>'; }
+    var el = openDialog('<div class="diag-dialog"><h2>' + escapeHtml(t('diagnostics_info_title')) + '</h2><div class="diag-scroll" tabindex="-1">' + body + '</div><div class="diag-dialog-actions"><button class="diag-done focusable">' + escapeHtml(t('diagnostics_info_done')) + '</button></div></div>', {
+      focus: '.diag-done',
+      onKey: function (key) { var list = topDialog().el.querySelector('.diag-scroll'); if (key === 38 || key === 40) { springScroll(list, Math.max(0, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + (key === 40 ? 200 : -200)))); return true; } return true; }
+    });
+    el.querySelector('.diag-done').onclick = closeDialog;
+  }
+  var diagHistoryEl = null;
+  function showDiagHistory() {
+    diagHistoryEl = openDialog('<div class="diag-dialog history"><h2>' + escapeHtml(t('diagnostics_history_title')) + '</h2><p class="diag-dialog-intro">' + escapeHtml(t('diagnostics_history_description').split('. ')[0].replace(/\.$/, '') + '.') + '</p><div class="diag-logs"></div><div class="diag-dialog-actions"><button class="diag-done focusable">' + escapeHtml(t('close')) + '</button></div></div>', { focus: '.diag-done' });
+    renderDiagHistory();
+    loadDiag();
+  }
+  function renderDiagHistory() {
+    var box = diagHistoryEl.querySelector('.diag-logs'); var out = ''; var i; var today = diag.current ? diag.current.date : null;
+    if (!diag.logs.length) { out = '<p class="diag-empty">' + escapeHtml(t('diagnostics_history_empty')) + '</p>'; }
+    for (i = 0; i < diag.logs.length; i += 1) {
+      var f = diag.logs[i]; var label = f.date === today ? t('diagnostics_history_today') : diagDateLabel(f.date);
+      out += '<div class="diag-log"><span class="diag-log-copy"><b>' + escapeHtml(label) + '</b><small>' + escapeHtml(t('diagnostics_history_date_and_size', diagDateLabel(f.date), diagSize(f.size))) + '</small></span>' +
+        '<button class="diag-btn focusable diag-open" data-name="' + f.name + '"><span>' + escapeHtml(t('settings_referrals_manage')) + '</span></button><button class="diag-btn focusable diag-del" data-name="' + f.name + '" data-date="' + f.date + '"><svg><use xlink:href="#i-delete-outline"></use></svg></button></div>';
+    }
+    box.innerHTML = out;
+    var opens = box.querySelectorAll('.diag-open'); var dels = box.querySelectorAll('.diag-del');
+    for (i = 0; i < opens.length; i += 1) {
+      opens[i].onclick = function () { showDiagLog(this.getAttribute('data-name')); };
+      dels[i].onclick = function () {
+        var name = this.getAttribute('data-name');
+        confirmDialog({ title: t('diagnostics_history_delete_title'), message: t('diagnostics_history_delete_message', diagDateLabel(this.getAttribute('data-date'))), confirm: t('diagnostics_history_delete_confirm'), destructive: true,
+          onConfirm: function () { request('POST', '/api/diag/delete', { name: name }, function (error, r) { if (!error && r) { applyDiag(r); } }); } });
+      };
+    }
+    diagHistoryEl.querySelector('.diag-done').onclick = closeDialog;
+    if (!document.activeElement || !diagHistoryEl.contains(document.activeElement)) { diagHistoryEl.querySelector('.diag-done').focus(); }
+  }
+  function showDiagLog(name) {
+    var el = openDialog('<div class="diag-dialog log"><h2>' + escapeHtml(diagDateLabel(name.slice(0, 10))) + '</h2><div class="diag-scroll" tabindex="-1"><pre class="diag-text">…</pre></div><div class="diag-dialog-actions"><button class="diag-done focusable">' + escapeHtml(t('close')) + '</button></div></div>', {
+      focus: '.diag-done',
+      onKey: function (key) { var list = topDialog().el.querySelector('.diag-scroll'); if (key === 38 || key === 40) { springScroll(list, Math.max(0, Math.min(list.scrollHeight - list.clientHeight, list.scrollTop + (key === 40 ? 360 : -360)))); return true; } return true; }
+    });
+    el.querySelector('.diag-done').onclick = closeDialog;
+    request('GET', '/api/diag/log?name=' + encodeURIComponent(name), null, function (error, r) {
+      var text = !error && r && r.text ? r.text : t('diagnostics_history_empty');
+      var pre = el.querySelector('.diag-text'); if (pre) { pre.textContent = text; var list = el.querySelector('.diag-scroll'); list.scrollTop = list.scrollHeight; }
+    });
+  }
+  (function () {
+    var logo = byId('sLogo'); var hold = null;
+    logo.onkeydown = function (e) {
+      if (e.keyCode !== 13) { return; } e.preventDefault(); e.stopPropagation();
+      if (!hold) { hold = setTimeout(function () { hold = 'done'; toggleDiagMode(); }, 1000); }
+    };
+    logo.onkeyup = function (e) { if (e.keyCode !== 13) { return; } if (hold && hold !== 'done') { clearTimeout(hold); } hold = null; };
+    logo.onblur = function () { if (hold && hold !== 'done') { clearTimeout(hold); } hold = null; };
+  }());
+  loadDiag();
+
   document.addEventListener('keydown', function (e) { var dlg = topDialog(); if (dlg) { if (e.keyCode === 461 || e.keyCode === 27) { e.preventDefault(); if (!dlg.modal) { closeDialog(); } return; } if (e.keyCode >= 37 && e.keyCode <= 40) { e.preventDefault(); if (!(dlg.onKey && dlg.onKey(e.keyCode))) { moveFocus(e.keyCode); } return; } } if (e.keyCode===13 && document.activeElement && document.activeElement.tagName === 'DIV' && document.activeElement.onclick) { e.preventDefault(); document.activeElement.onclick(); return; } if (e.keyCode>=37&&e.keyCode<=40) { e.preventDefault(); moveFocus(e.keyCode); } else if (e.keyCode===461||e.keyCode===27) { e.preventDefault(); goBack(); } });
   byId('retryButton').onclick = function () { setupTried = false; showScreen('loading'); setTimeout(function () { loadStatus(true); }, 200); };
   byId('onbStart').onclick = showInstall; byId('installDone').onclick = function () { chooseEntry('app'); }; byId('installIphone').onclick = function () { chooseEntry('iphone'); }; byId('installNoPhone').onclick = function () { chooseEntry('nophone'); };
@@ -2072,6 +2241,8 @@
   var pageButtons = document.querySelectorAll('[data-settings-page]');
   for (i=0;i<pageButtons.length;i+=1) { pageButtons[i].onclick=function(){ showSettingsPage(Number(this.getAttribute('data-settings-page'))); this.focus(); }; }
   applyStrings(); settingsActions(); toggleClass(document.body, 'light', THEME === 'light');
+  var NY = window.TobeNY ? window.TobeNY({ t: t, plural: plural, esc: escapeHtml, emoji: emojiHtml, byId: byId, lang: LANG, addClass: addClass, removeClass: removeClass, toggleClass: toggleClass, openDialog: openDialog, closeDialog: closeDialog, bot: bot, request: request, drawQr: drawQr, uuid: uuid }) : null;
+  if (NY) { NY.init(); }
   byId('promoRefresh').onclick = function () { loadPromocodes(); }; byId('refRefresh').onclick = function () { loadReferrals(true); }; byId('supportContact').onclick = showSupportQr;
   bindBack(document);
   runSplash(); runLoader();

@@ -537,6 +537,7 @@
     <string name="diagnostics_info_daily">A separate log of up to 10 MB is created for each day. Up to 7 latest daily logs are kept in private app storage; older logs are removed automatically.</string>
     <string name="diagnostics_info_privacy">The journal contains technical app and VPN state events only. It does not record traffic contents, visited addresses, tokens, account IDs, server addresses, or VPN configuration.</string>
     <string name="diagnostics_info_share">ToBeVPN never sends logs automatically. In “Log history” you can share or permanently delete each daily log yourself. On a TV without a sharing app, the log is saved to Download/ToBeVPN.</string>
+    <string name="diagnostics_info_share_webos">ToBeVPN never sends logs by itself. In «Log history» you can open each daily log on the screen or delete it for good.</string>
     <string name="diagnostics_info_done">Got it</string>
     <string name="diagnostics_mode_enabled">Diagnostic mode enabled</string>
     <string name="diagnostics_mode_disabled">Diagnostic mode disabled and log collection stopped</string>
@@ -579,6 +580,8 @@
     <string name="whats_new_xray_core_v1037_desc">The connection core is updated with fixes and stability improvements from the new Xray release.</string>
     <string name="whats_new_webos_routes_v1038_title">Connects on more TVs</string>
     <string name="whats_new_webos_routes_v1038_desc">The VPN now starts on LG TVs that showed «Could not save the local network», and on TVs connected by cable.</string>
+    <string name="whats_new_webos_newyear_v1039_title">New Year look</string>
+    <string name="whats_new_webos_newyear_v1039_desc">Snow on Home and the splash, frost on the cards and a hat on the logo. Turns on by itself from 1 December to 14 January; you can switch it off in Settings.</string>
     <string name="whats_new_components_v1037_title">Updated components</string>
     <string name="whats_new_components_v1037_desc">The app is built on the latest Kotlin, Compose and other Android TV libraries.</string>
     <string name="server_probe_progress">Checked %1$d of %2$d</string>
