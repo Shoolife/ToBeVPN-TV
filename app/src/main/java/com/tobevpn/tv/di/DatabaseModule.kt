@@ -27,17 +27,12 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
-        val passphrase = DatabasePassphrase.getPassphrase(context)
-        // If a pre-encryption DB file exists, SQLCipher throws
-        // "file is not a database" on open. Drop incompatible leftovers so
-        // upgrades from older builds do not get stuck in a crash loop.
-        ensureCipherCompatible(context, "tobevpn_tv.db", passphrase)
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "tobevpn_tv.db",
         )
-            .openHelperFactory(SupportOpenHelperFactory(passphrase))
+            .openHelperFactory(LazyCipherFactory(context, "tobevpn_tv.db"))
             .addMigrations(
                 MIGRATION_7_8,
                 MIGRATION_8_9,
@@ -139,6 +134,44 @@ object DatabaseModule {
     internal val MIGRATION_14_15 = object : Migration(14, 15) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE servers ADD COLUMN finalMask TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+    /**
+     * The key (AndroidKeyStore) and SQLCipher's check open (a costly key
+     * derivation) wait for the first real use of the database, which Room
+     * makes off the main thread: done while the graph was built they held the
+     * app's first frame for about a second on a weak TV box.
+     */
+    private class LazyCipherFactory(
+        private val context: Context,
+        private val dbName: String,
+    ) : androidx.sqlite.db.SupportSQLiteOpenHelper.Factory {
+        override fun create(
+            configuration: androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration,
+        ): androidx.sqlite.db.SupportSQLiteOpenHelper = object : androidx.sqlite.db.SupportSQLiteOpenHelper {
+            @Volatile private var wal: Boolean? = null
+            private val realLazy = lazy {
+                val passphrase = DatabasePassphrase.getPassphrase(context)
+                // If a pre-encryption DB file exists, SQLCipher throws
+                // "file is not a database" on open. Drop incompatible leftovers so
+                // upgrades from older builds do not get stuck in a crash loop.
+                ensureCipherCompatible(context, dbName, passphrase)
+                SupportOpenHelperFactory(passphrase).create(configuration).also { helper ->
+                    wal?.let { helper.setWriteAheadLoggingEnabled(it) }
+                }
+            }
+            private val real by realLazy
+            override val databaseName: String? get() = configuration.name
+            override fun setWriteAheadLoggingEnabled(enabled: Boolean) {
+                wal = enabled
+                if (realLazy.isInitialized()) real.setWriteAheadLoggingEnabled(enabled)
+            }
+            override val writableDatabase: androidx.sqlite.db.SupportSQLiteDatabase get() = real.writableDatabase
+            override val readableDatabase: androidx.sqlite.db.SupportSQLiteDatabase get() = real.readableDatabase
+            override fun close() {
+                if (realLazy.isInitialized()) real.close()
+            }
         }
     }
 

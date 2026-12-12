@@ -76,36 +76,52 @@ fun SnowGlobeOverlay(modifier: Modifier = Modifier, light: Boolean = false) {
             }
         }
     }
+    // The glass and the base never change: drawn once into a bitmap at the
+    // canvas's own size, then only stamped. Each frame draws just the flakes,
+    // with ready paints (no colour strings parsed, no gradients looked up):
+    // redrawing the whole globe 60 times a second made the splash stutter.
+    val glassCache = remember { arrayOfNulls<android.graphics.Bitmap>(1) }
+    val flakePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
+    val rimPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(140, 120, 165, 215) } }
+    val bitmapPaint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
+    val clip = remember { android.graphics.Path() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { glassCache[0]?.recycle(); glassCache[0] = null } }
     Canvas(modifier.fillMaxSize().graphicsLayer()) {
         frame
+        val w = size.width.toInt().coerceAtLeast(1)
+        val h = size.height.toInt().coerceAtLeast(1)
+        var glass = glassCache[0]
+        if (glass == null || glass.width != w || glass.height != h) {
+            glass?.recycle()
+            glass = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val bc = android.graphics.Canvas(glass)
+            bc.scale(w / GLOBE_W, h / GLOBE_H)
+            drawGlass(Ctx(bc), light)
+            glassCache[0] = glass
+        }
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             native.save()
             native.scale(size.width / GLOBE_W, size.height / GLOBE_H)
-            val c = Ctx(native)
             // Snow swirling in the glass.
-            c.save()
-            c.beginPath()
-            c.arc(cx, cy, radius + 4, 0, PI * 2)
-            c.clip()
+            native.save()
+            clip.rewind()
+            clip.addCircle(cx.toFloat(), cy.toFloat(), (radius + 4).toFloat(), android.graphics.Path.Direction.CW)
+            native.clipPath(clip)
             for (f in flakes) {
-                c.globalAlpha = f.a
+                val x = f.x.toFloat()
+                val y = f.y.toFloat()
                 if (light) {
                     // A blue rim, so a white flake shows on the light glass.
-                    c.fillStyle = "rgba(120, 165, 215, 0.55)"
-                    c.beginPath()
-                    c.arc(f.x, f.y, f.r + 0.7, 0, PI * 2)
-                    c.fill()
+                    rimPaint.alpha = (140 * f.a).toInt()
+                    native.drawCircle(x, y, (f.r + 0.7).toFloat(), rimPaint)
                 }
-                c.fillStyle = "#ffffff"
-                c.beginPath()
-                c.arc(f.x, f.y, f.r, 0, PI * 2)
-                c.fill()
+                flakePaint.alpha = (255 * f.a).toInt()
+                native.drawCircle(x, y, f.r.toFloat(), flakePaint)
             }
-            c.globalAlpha = 1
-            c.restore()
-            drawGlass(c, light)
             native.restore()
+            native.restore()
+            native.drawBitmap(glass, 0f, 0f, bitmapPaint)
         }
     }
 }

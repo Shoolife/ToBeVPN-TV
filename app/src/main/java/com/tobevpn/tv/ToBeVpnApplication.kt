@@ -21,16 +21,16 @@ import javax.inject.Inject
 class ToBeVpnApplication : Application() {
 
     @Inject
-    lateinit var bootstrapManager: BootstrapManager
+    lateinit var bootstrapManager: dagger.Lazy<BootstrapManager>
 
     @Inject
-    lateinit var updateDownloader: UpdateDownloader
+    lateinit var updateDownloader: dagger.Lazy<UpdateDownloader>
 
     @Inject
     lateinit var diagnosticLogManager: DiagnosticLogManager
 
     @Inject
-    lateinit var trafficLimitNotifications: TrafficLimitNotifications
+    lateinit var trafficLimitNotifications: dagger.Lazy<TrafficLimitNotifications>
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -46,15 +46,18 @@ class ToBeVpnApplication : Application() {
             isDetailedLoggingEnabled = diagnosticLogManager::isCollectionActive,
         )
         installCrashDiagnostics()
-        trafficLimitNotifications.start(appScope)
         // Hydrate cached tokens from the encrypted DB and obtain a fresh access token
         // before the UI starts hitting the API. If we're offline this fails silently
         // and TokenAuthenticator will re-try on the first 401.
+        // Built off the main thread: these pull in the encrypted database and
+        // the network client, which held the TV's first frame for about a
+        // second on a weak box.
         appScope.launch {
+            runCatching { trafficLimitNotifications.get().start(appScope) }
             runCatching { diagnosticLogManager.initialize() }
             SafeDiagnostics.info(TAG, "TV application process started")
-            runCatching { updateDownloader.cleanupStaleDownloads() }
-            runCatching { bootstrapManager.ensureBootstrapped() }
+            runCatching { updateDownloader.get().cleanupStaleDownloads() }
+            runCatching { bootstrapManager.get().ensureBootstrapped() }
         }
     }
 
