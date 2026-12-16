@@ -3,6 +3,8 @@ package com.tobevpn.tv.vpn
 import com.tobevpn.tv.data.repository.serverConnectionIdentityKey
 import com.tobevpn.tv.domain.model.ServerProtocol
 import com.tobevpn.tv.presentation.servers.serverListItemKey
+import com.tobevpn.tv.presentation.servers.assignStandardServerIds
+import com.tobevpn.tv.presentation.servers.legacyStandardServerId
 import com.tobevpn.tv.presentation.servers.stableServerId
 import org.junit.Assert.assertNotEquals
 import java.io.File
@@ -145,9 +147,11 @@ class Hysteria2Test {
             "vless://00000000-0000-0000-0000-000000000001@example.com:443?security=tls&sni=example.com#Node",
         )!!
         val hy2 = Hysteria2UrlParser.parse("hysteria2://p@example.com:443?sni=example.com#Node")!!
-        // VLESS ids keep their old form so saved selections survive.
-        assertEquals("example.com:443:example.com", stableServerId(vless))
-        assertEquals("hy2:example.com:443:example.com", stableServerId(hy2))
+        // The endpoint part of the id: VLESS as before, Hysteria2 with "hy2:".
+        assertEquals("example.com:443:example.com", legacyStandardServerId(vless))
+        assertEquals("hy2:example.com:443:example.com", legacyStandardServerId(hy2))
+        val (vlessListed, hy2Listed) = assignStandardServerIds(listOf(vless, hy2))
+        assertNotEquals(stableServerId(vlessListed), stableServerId(hy2Listed))
         assertNotEquals(serverConnectionIdentityKey(vless), serverConnectionIdentityKey(hy2))
         assertNotEquals(serverListItemKey(vless), serverListItemKey(hy2))
     }

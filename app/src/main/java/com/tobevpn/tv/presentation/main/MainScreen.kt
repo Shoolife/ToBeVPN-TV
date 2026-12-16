@@ -143,6 +143,12 @@ fun MainScreen(
         viewModel.subscriptionReminderSnooze.collectAsStateWithLifecycle()
     var showBlockedDialog by remember { mutableStateOf(false) }
     val newYear by com.tobevpn.tv.newyear.NewYear.state.collectAsStateWithLifecycle()
+    // The splash leaves once Home has its data (StartupHints.homeDataReady).
+    LaunchedEffect(authState, currentServer) {
+        if (authState is AuthState.Authenticated && currentServer != null) {
+            com.tobevpn.tv.data.local.StartupHints.homeDataReady.set(true)
+        }
+    }
     var showWorkshop by remember { mutableStateOf(false) }
     val newYearChipFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var showYearSummary by remember { mutableStateOf(false) }

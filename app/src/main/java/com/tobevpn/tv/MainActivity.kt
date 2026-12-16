@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
@@ -271,9 +272,21 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         var splashFinished by mutableStateOf(false)
+        // Home is built underneath the splash once its entrance has played,
+        // and the splash fades only over a Home already drawn (it took a
+        // weak TV a second or more to build Home after the splash, shown as
+        // a black screen).
+        var splashSettled by mutableStateOf(false)
+        val homeDrawn = java.util.concurrent.atomic.AtomicBoolean(false)
         var startAuthenticated by mutableStateOf<Boolean?>(null)
         var onboardingNeeded by mutableStateOf<Boolean?>(null)
 
+        // The first screen from a quick hint (no database on a clean start,
+        // else the last start's answer), not from the encrypted database,
+        // whose opening takes seconds on a weak TV box.
+        startAuthenticated = com.tobevpn.tv.data.local.StartupHints.quickAuthenticated(this)
+        // Sign-in first: nothing for the splash to wait for.
+        if (startAuthenticated == false) com.tobevpn.tv.data.local.StartupHints.homeDataReady.set(true)
         lifecycleScope.launch {
             val authRepository = authRepositoryLazy.get()
             val cachedAuthenticated = withContext(Dispatchers.IO) {
@@ -281,9 +294,14 @@ class MainActivity : AppCompatActivity() {
                     sessionDao.getSession()?.authState == "AUTHENTICATED"
                 }.getOrDefault(false)
             }
+            com.tobevpn.tv.data.local.StartupHints.rememberAuthenticated(this@MainActivity, cachedAuthenticated)
             // Build navigation from local state immediately. Remote device
             // validation must not leave the TV on a blank screen while offline.
-            startAuthenticated = cachedAuthenticated
+            // (Set once: a later answer is followed by navigation itself.)
+            if (startAuthenticated == null) {
+                startAuthenticated = cachedAuthenticated
+                if (!cachedAuthenticated) com.tobevpn.tv.data.local.StartupHints.homeDataReady.set(true)
+            }
 
             withContext(Dispatchers.IO) {
                 val linked = authRepository.syncDeviceSessionState().getOrNull()
@@ -342,7 +360,7 @@ class MainActivity : AppCompatActivity() {
             )
             val systemThemeMode = if (isSystemInDarkTheme()) AppThemeMode.DARK else AppThemeMode.LIGHT
             val themeMode = savedThemeMode ?: systemThemeMode
-            val dataReady = splashFinished && startAuthenticated != null && onboardingNeeded != null
+            val dataReady = (splashFinished || splashSettled) && startAuthenticated != null && onboardingNeeded != null
             val mainAlpha by animateFloatAsState(
                 targetValue = if (dataReady) 1f else 0f,
                 animationSpec = tween(400),
@@ -378,7 +396,14 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             }
-                            Box(modifier = Modifier.alpha(mainAlpha)) {
+                            Box(
+                                modifier = Modifier
+                                    .alpha(mainAlpha)
+                                    .drawWithContent {
+                                        drawContent()
+                                        homeDrawn.set(true)
+                                    },
+                            ) {
                                 AppNavHost(
                                     navController = navController,
                                     startFromOnboarding = onboardingNeeded == true,
@@ -423,6 +448,13 @@ class MainActivity : AppCompatActivity() {
                     SplashScreen(
                         darkTheme = themeMode == AppThemeMode.DARK,
                         onFinished = { splashFinished = true },
+                        onSettled = { splashSettled = true },
+                        readyToLeave = {
+                            homeDrawn.get() && (
+                                com.tobevpn.tv.data.local.StartupHints.homeDataReady.get() ||
+                                    onboardingNeeded == true
+                                )
+                        },
                     )
                 }
             }

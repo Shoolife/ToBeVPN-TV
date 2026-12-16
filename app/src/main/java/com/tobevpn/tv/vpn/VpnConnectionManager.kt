@@ -26,7 +26,7 @@ import com.tobevpn.tv.domain.model.ConnectionState
 import com.tobevpn.tv.domain.model.RealityFingerprintPolicy
 import com.tobevpn.tv.domain.model.Server
 import com.tobevpn.tv.domain.model.UsageInfo
-import com.tobevpn.tv.presentation.servers.isSelectedServer
+import com.tobevpn.tv.presentation.servers.resolveSelectedServer
 import com.tobevpn.tv.presentation.servers.serverSelectionKey
 import com.tobevpn.tv.presentation.servers.stableServerId
 import com.tobevpn.tv.util.SafeDiagnostics
@@ -676,13 +676,12 @@ class VpnConnectionManager @Inject constructor(
             .let { refreshed ->
                 val availableServers = refreshed.filter { it.isAvailable }
                 if (preserveServerSelection) {
-                    availableServers.firstOrNull {
-                        isSelectedServer(
-                            server = it,
-                            selectedId = server.id,
-                            selectedKey = serverSelectionKey(server),
-                        )
-                    }
+                    resolveSelectedServer(
+                        servers = availableServers,
+                        selectedId = server.id,
+                        selectedKey = serverSelectionKey(server),
+                        allowFallback = false,
+                    )
                 } else if (automatic) {
                     // A profile the last server check carried a request
                     // through beats a bare TCP ping (same as the phone).
@@ -702,13 +701,12 @@ class VpnConnectionManager @Inject constructor(
                         forceProbe = excludedAutoServers.isNotEmpty(),
                     )
                 } else {
-                    availableServers.firstOrNull {
-                        isSelectedServer(
-                            server = it,
-                            selectedId = server.id,
-                            selectedKey = serverSelectionKey(server),
-                        )
-                    }
+                    resolveSelectedServer(
+                        servers = availableServers,
+                        selectedId = server.id,
+                        selectedKey = serverSelectionKey(server),
+                        allowFallback = false,
+                    )
                 }
             }
         val staleAllowed = resolved == null && allowStaleOnRefreshMiss &&

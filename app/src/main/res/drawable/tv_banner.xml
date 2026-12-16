@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- New Year: the shield in a snow globe (tv_banner_ny_image). The January
+     release points this back to @drawable/tv_banner_image. -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:antialias="true"
     android:dither="true"
     android:filter="true"
     android:gravity="fill"
-    android:src="@drawable/tv_banner_image" />
+    android:src="@drawable/tv_banner_ny_image" />

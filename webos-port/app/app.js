@@ -412,12 +412,18 @@
     if (profile.enabled) { var v = profile.pings[index]; return v === null || v === undefined ? 0 : v; }
     return listPings[index] || 0;
   }
-  /* ServerSelection.kt sortVerifiedServersForDisplay: only once the profile
-     check has measured: verified by delay, unmeasured next, unavailable last. */
+  /* ServerSelection.kt sortVerifiedServersForDisplay: before the profile
+     check the panel's order, the unavailable (a failed quick ping) moved to the
+     bottom at once; once it has measured: verified by delay, unmeasured next,
+     unavailable last. */
   function displayOrder() {
     var servers = currentStatus && currentStatus.servers ? currentStatus.servers : []; var order = []; var i;
     for (i = 0; i < servers.length; i += 1) { order.push(i); }
-    if (!profile.measured) { return order; }
+    if (!profile.measured) {
+      var up = []; var down = [];
+      for (i = 0; i < order.length; i += 1) { (displayedPing(order[i]) < 0 ? down : up).push(order[i]); }
+      return up.concat(down);
+    }
     function rank(index) { var p = displayedPing(index); return p < 0 ? 2 : (p === 0 ? 1 : 0); }
     order.sort(function (a, b) {
       var ra = rank(a); var rb = rank(b); var pa = displayedPing(a) > 0 ? displayedPing(a) : 1e12; var pb = displayedPing(b) > 0 ? displayedPing(b) : 1e12;

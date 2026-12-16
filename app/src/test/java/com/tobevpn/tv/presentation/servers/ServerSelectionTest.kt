@@ -11,14 +11,14 @@ class ServerSelectionTest {
 
     @Test
     fun `flagless server stays selected when endpoint rotates`() {
-        val old = server(
+        val old = assignStandardServerIds(listOf(server(
             address = "old-gateway.example",
             uuid = "11111111-1111-1111-1111-111111111111",
-        )
-        val refreshed = server(
+        ))).single()
+        val refreshed = assignStandardServerIds(listOf(server(
             address = "new-gateway.example",
             uuid = "22222222-2222-2222-2222-222222222222",
-        )
+        ))).single()
 
         assertNotEquals(stableServerId(old), stableServerId(refreshed))
         assertEquals(serverSelectionKey(old), serverSelectionKey(refreshed))
@@ -31,13 +31,8 @@ class ServerSelectionTest {
                 allowFallback = false,
             ),
         )
-        assertTrue(
-            isSelectedServer(
-                server = refreshed,
-                selectedId = stableServerId(old),
-                selectedKey = serverSelectionKey(old),
-            ),
-        )
+        // One profile on its own can't tell a rotated host from another
+        // server: the list (resolveSelectedServer above) decides, by the name.
     }
 
     @Test
@@ -79,17 +74,35 @@ class ServerSelectionTest {
     }
 
     @Test
-    fun `servers retain panel order before full profile check finishes`() {
-        val first = server(name = "first", address = "first.example").copy(ping = -1)
-        val second = server(name = "second", address = "second.example").copy(ping = 20)
+    fun `before the full check the panel order stays but unavailable servers sink at once`() {
+        val down = server(name = "down", address = "down.example").copy(ping = -1)
+        val slow = server(name = "slow", address = "slow.example").copy(ping = 90)
+        val unknown = server(name = "unknown", address = "unknown.example").copy(ping = 0)
+        val fast = server(name = "fast", address = "fast.example").copy(ping = 20)
 
         assertEquals(
-            listOf(first, second),
+            listOf(slow, unknown, fast, down),
             sortVerifiedServersForDisplay(
-                servers = listOf(first, second),
+                servers = listOf(down, slow, unknown, fast),
                 pingsMeasured = false,
             ),
         )
+    }
+
+    @Test
+    fun `servers on one address keep their own selection in any order`() {
+        val nl = server(name = "Нидерланды 33", address = "edge.example", uuid = "11111111-1111-000e-1111-111111111111")
+        val fi = server(name = "Финляндия 2", address = "edge.example", uuid = "11111111-1111-000e-1111-111111111111")
+        for (order in listOf(listOf(nl, fi), listOf(fi, nl))) {
+            val listed = assignStandardServerIds(order)
+            assertEquals(2, listed.map { it.id }.toSet().size)
+            for (picked in listed) {
+                assertEquals(
+                    picked,
+                    resolveSelectedServer(listed, stableServerId(picked), serverSelectionKey(picked), allowFallback = false),
+                )
+            }
+        }
     }
 
     private fun server(

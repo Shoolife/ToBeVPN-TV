@@ -85,6 +85,8 @@ private const val HOLD_MS = 2400L
 private const val PHONE_ICON_BOX_DP = 240f
 private const val ICON_SCALE = 1.21f
 private const val EXIT_MS = 450
+/** The longest the splash waits for Home and its data before it fades anyway (offline, no servers). */
+private const val LEAVE_WAIT_MAX_MS = 8_000L
 private const val GLOBE_IN_MS = 900
 private const val SHIELD_SWAY_MS = 1500
 
@@ -93,6 +95,10 @@ private const val SHIELD_SWAY_MS = 1500
 fun SplashScreen(
     darkTheme: Boolean,
     onFinished: () -> Unit,
+    /** The entrance is done (the logo and text in place): Home may start building underneath. */
+    onSettled: () -> Unit = {},
+    /** Whether Home has drawn underneath: only then does the splash fade over it. */
+    readyToLeave: () -> Boolean = { true },
 ) {
     val isDarkTheme = darkTheme
     // New Year: the shield in a snow globe, light snow falling round it.
@@ -175,9 +181,18 @@ fun SplashScreen(
                         async { textOffset.animateTo(0f, tween(TEXT_MS, easing = FastOutSlowInEasing)) },
                         async { textAlpha.animateTo(1f, tween(TEXT_MS, easing = FastOutSlowInEasing)) },
                     ).awaitAll()
+                    // The entrance played smoothly on its own; Home now builds
+                    // underneath while the splash holds still.
+                    onSettled()
                 }
                 launch {
                     delay(HOLD_MS)
+                    // Fade only over a Home already drawn (a weak TV takes a
+                    // second or more to build it): no black screen between them.
+                    val waitedFrom = System.currentTimeMillis()
+                    while (!readyToLeave() && System.currentTimeMillis() - waitedFrom < LEAVE_WAIT_MAX_MS) {
+                        delay(50)
+                    }
                     screenAlpha.animateTo(0f, tween(EXIT_MS, easing = FastOutSlowInEasing))
                 }
             }

@@ -47,7 +47,14 @@ fun AppNavHost(
     val authState by sessionViewModel.authState.collectAsStateWithLifecycle()
     var wasAuthenticated by remember(startAuthenticated) { mutableStateOf(startAuthenticated) }
 
+    val hintContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(authState) {
+        // The next start picks its first screen from this (StartupHints).
+        when (authState) {
+            is AuthState.Authenticated -> com.tobevpn.tv.data.local.StartupHints.rememberAuthenticated(hintContext, true)
+            AuthState.Unauthenticated -> com.tobevpn.tv.data.local.StartupHints.rememberAuthenticated(hintContext, false)
+            null -> Unit
+        }
         when (authState) {
             is AuthState.Authenticated -> {
                 if (!wasAuthenticated) {

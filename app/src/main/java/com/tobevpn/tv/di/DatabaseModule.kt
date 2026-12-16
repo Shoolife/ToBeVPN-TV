@@ -1,6 +1,7 @@
 package com.tobevpn.tv.di
 
 import android.content.Context
+import com.tobevpn.tv.data.local.StartupHints
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
@@ -156,7 +157,14 @@ object DatabaseModule {
                 // If a pre-encryption DB file exists, SQLCipher throws
                 // "file is not a database" on open. Drop incompatible leftovers so
                 // upgrades from older builds do not get stuck in a crash loop.
-                ensureCipherCompatible(context, dbName, passphrase)
+                // Once only: it opens the database a second time, a second
+                // costly key derivation (two seconds more on a weak TV box at
+                // every start); after one pass the file is known to be ours.
+                val startup = context.getSharedPreferences(StartupHints.PREFS, Context.MODE_PRIVATE)
+                if (!startup.getBoolean(StartupHints.CIPHER_CHECKED, false)) {
+                    ensureCipherCompatible(context, dbName, passphrase)
+                    startup.edit().putBoolean(StartupHints.CIPHER_CHECKED, true).apply()
+                }
                 SupportOpenHelperFactory(passphrase).create(configuration).also { helper ->
                     wal?.let { helper.setWriteAheadLoggingEnabled(it) }
                 }

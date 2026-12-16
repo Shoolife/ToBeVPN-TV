@@ -103,7 +103,11 @@ class VpnRepository @Inject constructor(
         val parsedServers = links.mapNotNull { link ->
             VlessUrlParser.parse(link) ?: Hysteria2UrlParser.parse(link)
         }
-        val servers = parsedServers.filterNot { it.isSentinel }
+        // One unique id per profile, also for profiles sharing an address
+        // (else one would replace the other in the cache and the selection).
+        val servers = com.tobevpn.tv.presentation.servers.assignStandardServerIds(
+            parsedServers.filterNot { it.isSentinel },
+        )
         if (servers.isEmpty()) {
             if (parsedServers.none { it.isSentinel }) {
                 keepOwnedCacheOnRefreshMiss(shortUuid)?.let { return Result.success(it) }
@@ -295,12 +299,9 @@ class VpnRepository @Inject constructor(
         clearServerCache()
     }
 
-    // Hysteria2 often shares host:port with a VLESS inbound (UDP vs TCP 443);
-    // the prefix keeps the two apart, and VLESS ids stay as they were so a
-    // saved selection survives the update.
-    private fun serverId(server: Server) =
-        (if (server.protocol == ServerProtocol.HYSTERIA2) "hy2:" else "") +
-            "${server.address}:${server.port}:${server.sni}"
+    // Set by assignStandardServerIds: `address:port:sni:route:name` ("hy2:" in
+    // front for Hysteria2), unique in the list.
+    private fun serverId(server: Server) = server.id
 
     private fun normalizedServerName(name: String): String = name
         .trim()

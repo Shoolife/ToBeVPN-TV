@@ -108,6 +108,10 @@
       c.moveTo(20, 236); c.quadraticCurveTo(70, 214, 120, 222); c.quadraticCurveTo(150, 228, 180, 220); c.quadraticCurveTo(236, 210, 280, 234);
     }
     function drawGlass(c, light) {
+      // The base's opening first: the globe lies over it (SnowGlobe.kt).
+      c.fillStyle = '#7d0d1a'; c.beginPath(); c.ellipse(150, 242, 74, 8, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.9; c.fillStyle = '#f6f1e8'; c.beginPath(); c.ellipse(150, 241, 70, 6, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 1;
       c.save(); c.beginPath(); c.arc(150, 140, 124, 0, Math.PI * 2); c.clip();
       if (light) {
         var tint = c.createRadialGradient(150, 130, 0, 150, 140, 124);
@@ -130,20 +134,20 @@
       reflection(c, 50, 122, 54, 106, 7, 'rgba(255, 255, 255, 0.5)');
       reflection(c, 236, 200, 206, 232, 5, 'rgba(255, 255, 255, 0.22)');
       c.fillStyle = 'rgba(255, 255, 255, 0.85)'; c.beginPath(); c.ellipse(96, 62, 9, 5, -40 * Math.PI / 180, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(0, 0, 0, 0.4)'; c.beginPath(); c.ellipse(150, 340, 112, 10, 0, 0, Math.PI * 2); c.fill();
-      var base = c.createLinearGradient(0, 258, 0, 346);
+      // The base's front wall last: the sphere's bottom goes down behind it.
+      c.fillStyle = 'rgba(0, 0, 0, 0.4)'; c.beginPath(); c.ellipse(150, 332, 112, 10, 0, 0, Math.PI * 2); c.fill();
+      var base = c.createLinearGradient(0, 242, 0, 338);
       base.addColorStop(0, '#e2434f'); base.addColorStop(0.55, '#b3162a'); base.addColorStop(1, '#6e0b17');
-      c.fillStyle = base; c.beginPath(); c.moveTo(66, 258); c.lineTo(234, 258); c.lineTo(262, 336); c.quadraticCurveTo(150, 348, 38, 336); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(255, 255, 255, 0.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(66, 258); c.quadraticCurveTo(150, 270, 234, 258); c.stroke();
+      c.fillStyle = base; c.beginPath(); c.ellipse(150, 242, 74, 8, 0, Math.PI, 0, true); c.lineTo(262, 328); c.quadraticCurveTo(150, 340, 38, 328); c.closePath(); c.fill();
+      c.strokeStyle = '#7d0d1a'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(150, 242, 73, 7.6, 0, Math.PI, 0, true); c.stroke();
+      c.strokeStyle = 'rgba(255, 255, 255, 0.25)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(150, 244, 72, 8, 0, 0.9 * Math.PI, 0.1 * Math.PI, true); c.stroke();
       function gold(x0, x1) {
         var g = c.createLinearGradient(x0, 0, x1, 0);
         g.addColorStop(0, '#a8781c'); g.addColorStop(0.35, '#ffe08a'); g.addColorStop(0.6, '#f2c14e'); g.addColorStop(1, '#8a6114');
         return g;
       }
-      c.fillStyle = gold(54, 246); c.beginPath(); c.moveTo(58, 282); c.quadraticCurveTo(150, 294, 242, 282); c.lineTo(246, 294); c.quadraticCurveTo(150, 306, 54, 294); c.closePath(); c.fill();
-      c.globalAlpha = 0.9; c.fillStyle = gold(38, 262); c.beginPath(); c.moveTo(44, 322); c.quadraticCurveTo(150, 334, 256, 322); c.lineTo(262, 336); c.quadraticCurveTo(150, 348, 38, 336); c.closePath(); c.fill();
-      c.globalAlpha = 1; c.fillStyle = '#7d0d1a'; c.beginPath(); c.ellipse(150, 258, 84, 9, 0, 0, Math.PI * 2); c.fill();
-      c.globalAlpha = 0.9; c.fillStyle = '#f6f1e8'; c.beginPath(); c.ellipse(150, 257, 80, 7, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = gold(56.6, 243.4); c.beginPath(); c.moveTo(61.9, 274); c.quadraticCurveTo(150, 286, 238.1, 274); c.lineTo(243.4, 286); c.quadraticCurveTo(150, 298, 56.6, 286); c.closePath(); c.fill();
+      c.globalAlpha = 0.9; c.fillStyle = gold(38, 262); c.beginPath(); c.moveTo(44.2, 314); c.quadraticCurveTo(150, 326, 255.8, 314); c.lineTo(262, 328); c.quadraticCurveTo(150, 340, 38, 328); c.closePath(); c.fill();
       c.globalAlpha = 1;
     }
     function addGlobe(icon) {
