@@ -253,6 +253,11 @@ class MainViewModel @Inject constructor(
         screenActive.value = false
     }
 
+    /** The New Year offer accepted: the dark theme the decor is made for. */
+    fun setDarkThemeForNewYear() {
+        viewModelScope.launch { prefsDataStore.setThemeMode(com.tobevpn.tv.domain.model.AppThemeMode.DARK) }
+    }
+
     fun snoozeSubscriptionReminder(expiresAtMillis: Long?) {
         viewModelScope.launch {
             val nowMillis = System.currentTimeMillis()

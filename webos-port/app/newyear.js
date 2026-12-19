@@ -23,6 +23,7 @@
   }
 
   var KEY_DECOR = 'nyDecor';
+  var KEY_OFFER = 'nyOfferYear';
   var WINDOW_END_DAY_IN_JANUARY = 14;
   var FROST_COUNT = 20;
 
@@ -59,30 +60,115 @@
     var chip = null; var chipTimer = null; var snowHome = null;
 
     /* ------------------------------------------------------------ snow --- */
-    /* Snow.kt: about a hundred soft flakes at three depths (the near ones
-       bigger, faster and brighter) swaying in the wind. Each flake is one
-       element with its own CSS animation (the fall and the sway in one
-       keyframe list), so the compositor moves it and no script runs per frame. */
-    var snowSeq = 0;
-    function addSnow(parent, count) {
-      var layer = document.createElement('div'); layer.className = 'ny-snow';
-      var h = 1080; var css = ''; var html = ''; var i; var k; var id = 'nys' + (snowSeq += 1);
+    /* Snow.kt: soft flakes at three depths (the near ones bigger, faster and
+       brighter), each swaying in the wind on its own. Every flake's place is
+       a function of one clock (its fall loops, its sway turns a whole number of
+       times per fall), so two renderings show the same snow at the same
+       moment: on the splash the flakes are elements moved by CSS (the
+       compositor: smooth while the page builds Home under it), on Home a
+       canvas drawn 30 times a second (one layer: cheap when screens slide).
+       As the splash leaves, one gives way to the other where nothing differs. */
+    var SNOW_SCALE = 0.5;
+    var SNOW_FRAME_MS = 33;
+    var SNOW_W = 1920; var SNOW_H = 1080;
+    var SNOW_T0 = Date.now();
+    var snowFlakes = null; var snowCanvases = []; var snowLast = 0; var snowRunning = false; var snowSeq = 0;
+    var snowImg = null;
+    function snowSprite() {
+      if (!snowImg) {
+        snowImg = new Image();
+        snowImg.src = /(^|\s)light(\s|$)/.test(document.body.className) ? 'newyear/flake_light.png' : 'newyear/flake.png';
+      }
+      return snowImg;
+    }
+    function makeFlakes(count) {
+      var list = []; var i;
       for (i = 0; i < count; i += 1) {
         var p = Math.random(); var depth = p < 0.5 ? 0 : (p < 0.85 ? 1 : 2);
         var r = depth === 0 ? 2.4 + Math.random() * 1.6 : (depth === 1 ? 4 + Math.random() * 2 : 6 + Math.random() * 3.2);
         var speed = depth === 0 ? 28 + Math.random() * 16 : (depth === 1 ? 48 + Math.random() * 20 : 72 + Math.random() * 28);
-        var alpha = (depth === 0 ? 90 + Math.random() * 50 : (depth === 1 ? 140 + Math.random() * 50 : 190 + Math.random() * 50)) / 255;
-        var amp = 12 + Math.random() * 28; var freq = 0.15 + Math.random() * 0.25;
-        var size = r * 3.2; var travel = h + size * 2; var dur = travel / speed;
-        var cycles = Math.max(1, Math.round(dur * freq)); var steps = cycles * 8; var name = id + '_' + i; var frames = '';
+        var size = r * 3.2; var travel = SNOW_H + size * 2; var dur = travel / speed;
+        var freq = 0.15 + Math.random() * 0.25;
+        list.push({
+          x: Math.random() * SNOW_W, size: size, travel: travel, dur: dur,
+          alpha: (depth === 0 ? 90 + Math.random() * 50 : (depth === 1 ? 140 + Math.random() * 50 : 190 + Math.random() * 50)) / 255,
+          amp: 12 + Math.random() * 28, cycles: Math.max(1, Math.round(dur * freq)), off: Math.random(),
+        });
+      }
+      return list;
+    }
+    function flakes(count) { if (!snowFlakes) { snowFlakes = makeFlakes(count); } return snowFlakes; }
+    // Where a flake is through its fall at time t (0..1).
+    function progress(f, t) { var q = t / f.dur + f.off; return q - Math.floor(q); }
+    function snowStill(el) {
+      if (document.hidden || document.webkitHidden) { return true; }
+      var body = document.body.className; var sp = document.getElementById('splash');
+      var spActive = sp && !sp.__gone;
+      if (el.__global) {
+        // The app's snow, behind everything: drawn already (unseen) once Home is
+        // built under the splash, then seen from the splash's fade on, while
+        // Home is the screen and lets it show through (snow-through, app.js).
+        // (Not before the splash's animation starts: Home is being built then.)
+        if (spActive) { return !sp.__started; }
+        return !/(^|\s)snow-through(\s|$)/.test(body);
+      }
+      for (var p = el; p && p !== document.body; p = p.parentNode) {
+        var c = typeof p.className === 'string' ? p.className : '';
+        if (/(^|\s)(hidden|parked|nav-anim)(\s|$)/.test(c)) { return true; }
+      }
+      return false;
+    }
+    var snowRaf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 16); };
+    function drawSnow(cv, t) {
+      var sprite = snowSprite(); var c = cv.__ctx; var k;
+      c.clearRect(0, 0, cv.width, cv.height);
+      for (k = 0; k < snowFlakes.length; k += 1) {
+        var f = snowFlakes[k]; var p = progress(f, t);
+        var x = f.x + f.amp * Math.sin(p * f.cycles * 6.2832);
+        var y = -2 * f.size + f.travel * p;
+        var d = f.size * SNOW_SCALE;
+        c.globalAlpha = f.alpha;
+        c.drawImage(sprite, (x - f.size / 2) * SNOW_SCALE, y * SNOW_SCALE, d, d);
+      }
+      c.globalAlpha = 1;
+    }
+    function snowFrame() {
+      snowCanvases = snowCanvases.filter(function (cv) { return document.body.contains(cv); });
+      if (!snowCanvases.length) { snowRunning = false; return; }
+      snowRaf(snowFrame);
+      var now = Date.now();
+      if (now - snowLast < SNOW_FRAME_MS) { return; }
+      snowLast = now;
+      if (!snowSprite().complete) { return; }
+      var t = (now - SNOW_T0) / 1000; var i;
+      for (i = 0; i < snowCanvases.length; i += 1) { if (!snowStill(snowCanvases[i])) { drawSnow(snowCanvases[i], t); } }
+    }
+    function addSnow(parent, count) {
+      flakes(count);
+      var layer = document.createElement('canvas'); layer.className = 'ny-snow';
+      layer.width = Math.round(SNOW_W * SNOW_SCALE); layer.height = Math.round(SNOW_H * SNOW_SCALE);
+      layer.__ctx = layer.getContext('2d');
+      snowCanvases.push(layer);
+      parent.insertBefore(layer, parent.firstChild);
+      if (!snowRunning) { snowRunning = true; snowRaf(snowFrame); }
+      return layer;
+    }
+    // The same snow as elements the compositor moves (for the splash).
+    function addCssSnow(parent, count) {
+      var list = flakes(count); var layer = document.createElement('div'); layer.className = 'ny-snow ny-snow-css';
+      var css = ''; var html = ''; var i; var k; var id = 'nys' + (snowSeq += 1);
+      var t = (Date.now() - SNOW_T0) / 1000;
+      for (i = 0; i < list.length; i += 1) {
+        var f = list[i]; var steps = f.cycles * 16; var name = id + '_' + i; var frames = '';
         for (k = 0; k <= steps; k += 1) {
-          var tr = 'translate3d(' + (amp * Math.sin(k / 8 * Math.PI * 2)).toFixed(1) + 'px,' + (travel * k / steps).toFixed(1) + 'px,0)';
-          frames += (k / steps * 100).toFixed(3) + '%{-webkit-transform:' + tr + ';transform:' + tr + '}';
+          var q = k / steps;
+          var tr = 'translate3d(' + (f.x - f.size / 2 + f.amp * Math.sin(q * f.cycles * 6.2832)).toFixed(1) + 'px,' + (-2 * f.size + f.travel * q).toFixed(1) + 'px,0)';
+          frames += (q * 100).toFixed(3) + '%{-webkit-transform:' + tr + ';transform:' + tr + '}';
         }
         css += '@-webkit-keyframes ' + name + '{' + frames + '}@keyframes ' + name + '{' + frames + '}';
-        var anim = name + ' ' + dur.toFixed(2) + 's linear ' + (-Math.random() * dur).toFixed(2) + 's infinite';
-        html += '<i style="left:' + (Math.random() * 100).toFixed(2) + '%;top:' + (-size * 2).toFixed(1) + 'px;width:' + size.toFixed(1) + 'px;height:' + size.toFixed(1) +
-          'px;opacity:' + alpha.toFixed(2) + ';-webkit-animation:' + anim + ';animation:' + anim + '"></i>';
+        var delay = -(progress(f, t) * f.dur);
+        var anim = name + ' ' + f.dur.toFixed(3) + 's linear ' + delay.toFixed(3) + 's infinite';
+        html += '<i style="width:' + f.size.toFixed(1) + 'px;height:' + f.size.toFixed(1) + 'px;opacity:' + f.alpha.toFixed(2) + ';-webkit-animation:' + anim + ';animation:' + anim + '"></i>';
       }
       var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
       layer.innerHTML = html; layer.__style = style;
@@ -91,6 +177,7 @@
     }
     function removeSnow(layer) {
       if (!layer) { return; }
+      var i = snowCanvases.indexOf(layer); if (i >= 0) { snowCanvases.splice(i, 1); }
       if (layer.parentNode) { layer.parentNode.removeChild(layer); }
       if (layer.__style && layer.__style.parentNode) { layer.__style.parentNode.removeChild(layer.__style); }
     }
@@ -409,7 +496,7 @@
       );
       addClass(el, 'ny-scrim-full');
       var stage = el.querySelector('.ny-ys-stage'); var root = el.querySelector('.ny-ys-root'); var mute = el.querySelector('.ny-ys-mute');
-      var ysSnow = addSnow(el.querySelector('.ny-ys-flakes'), 70);
+      var ysSnow = addSnow(el.querySelector('.ny-ys-flakes'), 90);
       var bgs = [el.querySelector('.ny-ys-bg.a'), el.querySelector('.ny-ys-bg.b')]; var bgFront = 0;
       var slides = []; var page = 0; var answers = {}; var stats = null; var local = null; var countTimer = null; var gift = 'idle'; var giftShown = false;
       function setBg(colors) {
@@ -626,12 +713,22 @@
       var on = active();
       toggleClass(document.body, 'ny', on);
       if (on) {
-        if (!snowHome) { var home = byId('homeScreen'); if (home) { snowHome = addSnow(home, 90); } }
+        // Home's own background as a layer under the snow (see style.css).
+        var homeScr = byId('homeScreen');
+        if (homeScr && !byId('homeBackdrop')) { var bd = document.createElement('div'); bd.id = 'homeBackdrop'; bd.className = 'home-backdrop'; homeScr.insertBefore(bd, homeScr.firstChild); }
+        // One snow canvas: behind the splash's logo while it is up, then moved
+        // behind Home's cards (app.js moves it as the splash leaves).
+        if (!snowHome) {
+          var splashEl = byId('splash');
+          // The splash shows a CSS copy of the snow; the app's own (a canvas
+          // behind everything) waits unseen to take over as the splash leaves.
+          snowHome = addSnow(document.body, 90); snowHome.__global = true; snowHome.className += ' ny-snow-global';
+        }
         if (!chip) { buildChip(); }
         addHat(byId('sLogo'));
         frostAll();
       } else {
-        removeSnow(snowHome); snowHome = null;
+        removeSnow(snowHome); snowHome = null; var oldBd = byId('homeBackdrop'); if (oldBd) { oldBd.parentNode.removeChild(oldBd); }
         if (chip) { var row = chip.parentNode; if (row && row.parentNode) { row.parentNode.removeChild(row); } chip = null; clearInterval(chipTimer); }
         var hats = document.querySelectorAll('#sLogo .ny-hat'); var i;
         for (i = 0; i < hats.length; i += 1) { hats[i].parentNode.removeChild(hats[i]); }
@@ -642,12 +739,30 @@
       if (inWindow()) { buildSettings(); }
       if (active()) {
         var splashIcon = document.querySelector('#splash .splash-icon');
-        if (splashIcon) { addGlobe(splashIcon); addSnow(byId('splash'), 70); }
+        if (splashIcon) { addGlobe(splashIcon); }
       }
       apply();
       watchFrost();
     }
 
-    return { init: init, active: active, openSummary: openSummary, openWorkshop: openWorkshop };
+    /* As on the phone (and Android TV): in December a paid user is asked once a
+       season to turn the New Year mood on, when it is not fully on (the decor
+       switched off, or the light theme). Accepting: the decor on (the dark
+       theme is set by the app). */
+    function offerSeason() { return new Date(nextNewYear()).getFullYear(); }
+    function offerDue(paid, light) {
+      if (!paid || (enabled() && !light)) { return false; }
+      if (!preview() && nowDate().getMonth() !== 11) { return false; }
+      return stored(KEY_OFFER) !== String(offerSeason());
+    }
+    function answerOffer(accepted) {
+      store(KEY_OFFER, String(offerSeason()));
+      if (accepted) { setEnabled(true); }
+    }
+    function offerTitle() {
+      var days = Math.max(1, Math.ceil((nextNewYear() - nowDate().getTime()) / 86400000));
+      return '🎄 ' + plural('newyear_offer_title', days);
+    }
+    return { init: init, active: active, offerDue: offerDue, answerOffer: answerOffer, offerTitle: offerTitle, openSummary: openSummary, openWorkshop: openWorkshop, frost: frostAll, snow: function () { return snowHome; } };
   };
 }());

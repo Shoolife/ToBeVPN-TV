@@ -277,6 +277,8 @@ input:focus, input.focusable:focus { outline: 0; border: 0; box-shadow: none !im
 .splash-icon { position: relative; width: 575px; height: 575px; }
 .splash-glow { position: absolute; left: -119.1px; top: -119.1px; width: 813.2px; height: 813.2px; border-radius: 50%; background: -webkit-radial-gradient(center, circle closest-side, rgba(0,229,160,.35) 0%, rgba(0,229,160,0) 65%); background: radial-gradient(circle closest-side, rgba(0,229,160,.35) 0%, rgba(0,229,160,0) 65%); opacity: .3; }
 .splash-svg { position: absolute; top: 0; left: 0; width: 575px; height: 575px; overflow: visible; }
+.splash-part { position: absolute; top: 0; left: 0; width: 575px; height: 575px; -webkit-transform: translateZ(0); transform: translateZ(0); }
+.splash-layer { display: block; width: 575px; height: 575px; overflow: visible; }
 .splash-text { width: 100%; margin-top: 39.6px; padding: 0 48px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; text-align: center; opacity: 0; -webkit-transform: translateY(40px); transform: translateY(40px); }
 .splash-text strong { font-size: 87.1px; line-height: 99px; font-weight: 700; color: #fff; }
 .splash-text span { margin-top: 11.9px; font-size: 33.7px; line-height: 45.5px; color: rgba(255,255,255,.55); }
@@ -293,7 +295,9 @@ input:focus, input.focusable:focus { outline: 0; border: 0; box-shadow: none !im
 body.light .about-logo-btn:focus { box-shadow: inset 0 0 0 6px #1a1c1e; }
 .about-logo { display: block; width: 116px; height: 116px; }
 /* AppNavHost: 320 ms fade + full-width slide, both screens on screen together. */
-.screen.nav-anim { -webkit-transition: opacity 320ms cubic-bezier(.4,0,.2,1), -webkit-transform 320ms cubic-bezier(.4,0,.2,1); transition: opacity 320ms cubic-bezier(.4,0,.2,1), transform 320ms cubic-bezier(.4,0,.2,1); }
+/* Only the screens' position moves: fading them as they slid made a weak LG
+   TV recomposite both full-screen layers every frame (the slide stuttered). */
+.screen.nav-anim { -webkit-transition: -webkit-transform 320ms cubic-bezier(.4,0,.2,1); transition: transform 320ms cubic-bezier(.4,0,.2,1); }
 /* Cards are divs: Chrome 38 shrink-wraps the content of a <button>. */
 .server-item, .plan-option { outline: 0; cursor: pointer; }
 .port-chip { -webkit-text-stroke: .9px #b0b0b5; }
@@ -310,6 +314,11 @@ body.light .about-logo-btn:focus { box-shadow: inset 0 0 0 6px #1a1c1e; }
 .scroll-fade.bottom { bottom: 0; background: -webkit-linear-gradient(bottom, #101012, rgba(16,16,18,0)); background: linear-gradient(to top, #101012, rgba(16,16,18,0)); }
 .plan-list-box .scroll-fade.top { background: -webkit-linear-gradient(top, #1e1e20, rgba(30,30,32,0)); background: linear-gradient(to bottom, #1e1e20, rgba(30,30,32,0)); }
 .plan-list-box .scroll-fade.bottom { background: -webkit-linear-gradient(bottom, #1e1e20, rgba(30,30,32,0)); background: linear-gradient(to top, #1e1e20, rgba(30,30,32,0)); }
+/* The promo codes' history lies on its card, as the plans do: the fade is the
+   card's colour, not the screen's (it showed as a dark band, and the list's
+   edge as a hard cut). */
+.promo-list-box .scroll-fade.top { background: -webkit-linear-gradient(top, #1e1e20, rgba(30,30,32,0)); background: linear-gradient(to bottom, #1e1e20, rgba(30,30,32,0)); }
+.promo-list-box .scroll-fade.bottom { background: -webkit-linear-gradient(bottom, #1e1e20, rgba(30,30,32,0)); background: linear-gradient(to top, #1e1e20, rgba(30,30,32,0)); }
 /* Every screen keeps its own layer: rasterised once, then only composited while it slides. */
 .screen { -webkit-transform: translateZ(0); transform: translateZ(0); }
 .scroll-cue { z-index: 1; }
@@ -530,7 +539,14 @@ body.light .dev-pill { background: #e9eaec; } body.light .dev-pill span { color:
 .faq-q i { -webkit-flex: 0 0 56px; flex: 0 0 56px; height: 56px; margin-left: 24px; border-radius: 50%; background: rgba(255,255,255,.08); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
 .faq-q svg { width: 40px; height: 40px; fill: #fff; -webkit-transition: -webkit-transform 220ms cubic-bezier(.4,0,.2,1); transition: transform 220ms cubic-bezier(.4,0,.2,1); }
 .faq-card.open .faq-q svg { -webkit-transform: rotate(180deg); transform: rotate(180deg); }
-.faq-a { height: 0; overflow: hidden; -webkit-transition: height 280ms cubic-bezier(.4,0,.2,1); transition: height 280ms cubic-bezier(.4,0,.2,1); }
+/* Opened at its full height at once; the cards below slide down over it
+   (app.js) and the answer fades in, so nothing is relaid frame by frame. */
+.faq-a { height: 0; overflow: hidden; }
+.faq-card { position: relative; }
+.faq-card.faq-slide { -webkit-transition: -webkit-transform 280ms cubic-bezier(.4,0,.2,1); transition: transform 280ms cubic-bezier(.4,0,.2,1); }
+.faq-a.faq-in p { -webkit-animation: faq-in 280ms cubic-bezier(.4,0,.2,1) both; animation: faq-in 280ms cubic-bezier(.4,0,.2,1) both; }
+@-webkit-keyframes faq-in { from { opacity: 0; -webkit-transform: translateY(-16px); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes faq-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
 .faq-a p { margin: 0; padding-top: 20px; color: #b0b0b5; font-size: 30px; line-height: 41.4px; }
 .support-contact { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-top: 20px; width: 100%; height: 96px; border-radius: 22px; background: #1e1e20; box-shadow: inset 0 0 0 2px #938f99; color: #fff; font-size: 30px; font-weight: 600; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
 .support-contact svg { width: 40px; height: 40px; margin-right: 16px; fill: #fff; }
@@ -921,8 +937,14 @@ body.light .ny-snow i { background-image: url('newyear/flake_light.png'); }
 .ny-glow-wrap { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: .6; }
 .ny-globe-snow { position: absolute; left: 46px; top: 65.2px; width: 483px; height: 483px; }
 .ny-globe-fall { position: absolute; top: 0; left: 0; width: 483px; height: 483px; -webkit-animation: ny-globe-settle 3200ms cubic-bezier(.5,0,.9,.6) both; animation: ny-globe-settle 3200ms cubic-bezier(.5,0,.9,.6) both; }
-.ny-globe-ring { position: absolute; top: 0; left: 0; width: 483px; height: 483px; -webkit-animation: ny-globe-swirl0 3200ms cubic-bezier(.15,.6,.3,1) both; animation: ny-globe-swirl0 3200ms cubic-bezier(.15,.6,.3,1) both; }
-.ny-globe-ring.r1 { -webkit-animation-name: ny-globe-swirl1; animation-name: ny-globe-swirl1; }
+/* Shaken up, the snow in the globe swirls and slows, then keeps drifting round
+   slowly (it stopped dead before, while the snow round the globe went on). */
+.ny-globe-ring { position: absolute; top: 0; left: 0; width: 483px; height: 483px; -webkit-animation: ny-globe-swirl0 3200ms cubic-bezier(.15,.6,.3,1) both, ny-globe-drift0 60s linear 3200ms infinite; animation: ny-globe-swirl0 3200ms cubic-bezier(.15,.6,.3,1) both, ny-globe-drift0 60s linear 3200ms infinite; }
+.ny-globe-ring.r1 { -webkit-animation-name: ny-globe-swirl1, ny-globe-drift1; animation-name: ny-globe-swirl1, ny-globe-drift1; }
+@-webkit-keyframes ny-globe-drift0 { from { -webkit-transform: rotate(220deg); } to { -webkit-transform: rotate(580deg); } }
+@keyframes ny-globe-drift0 { from { transform: rotate(220deg); } to { transform: rotate(580deg); } }
+@-webkit-keyframes ny-globe-drift1 { from { -webkit-transform: rotate(120deg); } to { -webkit-transform: rotate(480deg); } }
+@keyframes ny-globe-drift1 { from { transform: rotate(120deg); } to { transform: rotate(480deg); } }
 .ny-globe-ring i { position: absolute; border-radius: 50%; background: #fff; }
 body.light .ny-globe-ring i { box-shadow: 0 0 0 1.4px rgba(120,165,215,.55); }
 @-webkit-keyframes ny-globe-settle { from { -webkit-transform: translate3d(0, 0, 0); } to { -webkit-transform: translate3d(0, 34px, 0); } }
@@ -936,7 +958,9 @@ body.light .ny-globe-ring i { box-shadow: 0 0 0 1.4px rgba(120,165,215,.55); }
 .ny-globe-glass { position: absolute; left: 0; top: 38.3px; width: 575px; height: 690px; }
 .ny-globe + .splash-text { margin-top: 154.6px; }
 .about-logo-btn { position: relative; }
-.about-logo-btn .ny-hat { width: 109px; left: 39.6px; top: -15.5px; }
+/* As on the Android TV (LogoHat.kt), measured from the shield itself: this
+   logo has more empty margin round the shield than the Android one. */
+.about-logo-btn .ny-hat { width: 90.6px; left: 44.0px; top: -2.6px; }
 
 /* Frost (Frost.kt): one of twenty patterns stretched over the card. */
 body.ny .ny-frost { background-size: 100% 100%; background-repeat: no-repeat; }
@@ -1056,7 +1080,10 @@ body.light .ny-chip:focus { box-shadow: inset 0 0 0 4px #1a1c1e; }
 .faq-cols { display: -webkit-flex; display: flex; -webkit-align-items: flex-start; align-items: flex-start; }
 .faq-col { width: 50%; -webkit-flex: 0 0 auto; flex: 0 0 auto; box-sizing: border-box; }
 .faq-col + .faq-col { padding-left: 24px; }
-#historyList { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-content: flex-start; align-content: flex-start; }
+/* align-items too: with the cards in one row (two results) the row filled the
+   screen's height and the cards stretched to it (align-content alone does
+   nothing for a single row). */
+#historyList { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-content: flex-start; align-content: flex-start; -webkit-align-items: flex-start; align-items: flex-start; }
 #historyList .history-card { width: calc(50% - 12px); box-sizing: border-box; }
 #historyList .history-empty { width: 100%; }
 
@@ -1107,3 +1134,81 @@ body.light .diag-dialog { background: #fff; box-shadow: inset 0 0 0 2px #d2d4d8;
 .stat-row:focus { box-shadow: inset 0 0 0 4px #fff; }
 body.light .chart-card:focus, body.light .stat-row:focus { box-shadow: inset 0 0 0 4px #1a1c1e; }
 body.light .stat-row.picked { background: rgba(33,150,243,.14); }
+
+/* Home left for another screen: kept laid out but unseen (app.js putAway),
+   its snow paused; and no snowflake moves while a screen slides, so the
+   weak TV only moves the screens. */
+.screen.parked { visibility: hidden; }
+/* The snow canvas is taken out while its screen slides or waits parked
+   (newyear.js addSnow): the weak TV then moves only the screens. */
+/* Back on its screen the snow fades in (the animation restarts each time
+   the canvas is shown again), rather than popping in after the slide. */
+@-webkit-keyframes ny-snow-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ny-snow-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* The progress ring spins on the compositor (app.js spinnerHtml). */
+.m3-spinner { display: inline-block; box-sizing: border-box; border-style: solid; border-radius: 50%; vertical-align: middle; -webkit-animation: m3-spin 1100ms linear infinite; animation: m3-spin 1100ms linear infinite; }
+@-webkit-keyframes m3-spin { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes m3-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* The splash fades into Home on the compositor once Home is drawn (runSplash);
+   its own layer from the start, so the fade does not begin with making one. */
+.splash { -webkit-transform: translateZ(0); transform: translateZ(0); }
+/* Leaving: its background (the same colour as Home's) goes at once with its
+   full-screen snow, Home fades in and only the logo and text fade out over it.
+   Fading the whole splash, its snow canvas included, over Home made the weak
+   TV blend several full-screen layers a frame and the fade stuttered. */
+.splash.leaving { background: transparent !important; }
+/* Slow and even (ease-in-out): with the fast-out curve Home went from 5% to 80%
+   in a sixth of a second and the change looked abrupt. */
+.splash.leaving .splash-column { opacity: 0; -webkit-transition: opacity 600ms ease-in; transition: opacity 600ms ease-in; }
+/* Home waits under the splash at 0.2%: below what a screen can show (no ghost
+   of it on the splash), yet drawn, so its fade starts without a stall. It
+   fades in once the logo is nearly gone (the two never show together). */
+.splash ~ .app-root.ready { opacity: .002; }
+.splash ~ .app-root.ready.splash-fade { opacity: 1; -webkit-transition: opacity 800ms ease-out 450ms; transition: opacity 800ms ease-out 450ms; }
+
+/* Home's frost comes on card by card under the splash (app.js stageFrost). */
+body.frost-staging #homeScreen .ny-frost:not(.frost-on) { background-image: none !important; }
+body.frost-staging #homeScreen .card:not(.stage-on) { visibility: hidden !important; }
+
+/* Under the splash the app is shown at once, not faded in: unseen there, the
+   fade was only work for the TV while it painted Home. */
+.splash ~ .app-root { -webkit-transition: none; transition: none; }
+
+/* While Home is built under it, the splash moves only by the compositor (which
+   the busy page cannot hold up): the glow pulses by CSS, the snow round it
+   (drawn by script, so it jerked) fades away; the snow in the globe is CSS. */
+.splash-glow { -webkit-animation: splash-glow 1200ms ease-in-out infinite alternate; animation: splash-glow 1200ms ease-in-out infinite alternate; }
+@-webkit-keyframes splash-glow { from { opacity: .3; } to { opacity: .8; } }
+@keyframes splash-glow { from { opacity: .3; } to { opacity: .8; } }
+
+
+/* The snow's canvas (newyear.js addSnow): the whole screen, out while its
+   screen slides or waits parked, fading in when shown again. */
+canvas.ny-snow { width: 100%; height: 100%; }
+/* Back on Home after a slide (app.js adds it): a short fade-in. Not on every
+   insertion: the snow canvas is moved from the splash to Home. */
+canvas.ny-snow.snow-in { -webkit-animation: ny-snow-in 200ms ease-out both; animation: ny-snow-in 200ms ease-out both; }
+.screen.nav-anim canvas.ny-snow, .screen.parked canvas.ny-snow { display: none; }
+
+/* While the splash fades, Home is see-through over the app's snow (moved
+   behind it, app.js); otherwise it keeps its own background. */
+/* Home's background is a layer of its own (newyear.js adds it) under the
+   snow: hidden while the splash fades (Home is see-through over the snow
+   then), shown again without repainting Home itself. */
+body.ny #homeScreen { background: transparent; }
+.home-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #101012; -webkit-transform: translateZ(0); transform: translateZ(0); }
+body.light .home-backdrop { background: #f7f7f8; }
+body.snow-through .home-backdrop { visibility: hidden; }
+
+/* The splash's copy of the snow (newyear.js addCssSnow): each flake placed by
+   its own CSS animation; gone the moment the splash leaves (the canvas copy,
+   identical, takes over). */
+.ny-snow-css i { left: 0; top: 0; }
+
+/* The app's one snowfall (a canvas behind everything) shows through the splash;
+   Home is built under it at 1% (unseen, but painted) and fades in as the
+   splash leaves. Each flake as an element of its own (90 layers) was more than
+   this TV's GPU could move: the splash ran at 15 frames a second. */
+body.ny .splash { background: transparent; }

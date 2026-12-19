@@ -626,6 +626,15 @@
         <item quantity="many">%d дней</item>
         <item quantity="other">%d дня</item>
     </plurals>
+    <plurals name="newyear_offer_title">
+        <item quantity="one">До Нового года остался %d день</item>
+        <item quantity="few">До Нового года осталось %d дня</item>
+        <item quantity="many">До Нового года осталось %d дней</item>
+        <item quantity="other">До Нового года осталось %d дня</item>
+    </plurals>
+    <string name="newyear_offer_text">Включить новогоднее настроение?</string>
+    <string name="newyear_offer_accept">Включить</string>
+    <string name="newyear_offer_later">Не сейчас</string>
     <string name="santa_workshop_title">Мастерская Деда Мороза</string>
     <string name="santa_workshop_ready">Подарки для пользователей ToBeVPN готовы на %1$d%%</string>
     <string name="santa_workshop_text">Дед Мороз уже упаковывает подарки. Загляни сюда под Новый год — тебя будет ждать сюрприз.</string>

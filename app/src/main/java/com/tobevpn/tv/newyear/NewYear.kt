@@ -28,6 +28,7 @@ object NewYear {
     private const val PREFS = "newyear"
     private const val KEY_DECOR = "decor"
     private const val KEY_OFFSET = "server_offset"
+    private const val KEY_OFFER = "offer_year"
     private const val WINDOW_END_DAY_IN_JANUARY = 14
 
     private var prefs: SharedPreferences? = null
@@ -100,6 +101,32 @@ object NewYear {
     /** Whole days left until the New Year, counting today. */
     fun daysToNewYear(nowMillis: Long = nowMillis()): Int =
         maxOf(1, Math.ceil((nextNewYear() - nowMillis) / 86_400_000.0).toInt())
+
+    /**
+     * As on the phone: in December a signed-in user with a paid plan is asked
+     * once a season to turn the New Year mood on, here when it is not fully on
+     * (the decor switched off, or the light theme: the decor is made for the
+     * dark one). Debug builds: any month.
+     */
+    fun offerDue(paid: Boolean, lightTheme: Boolean, now: java.util.Calendar = nowCalendar()): Boolean {
+        val p = prefs ?: return false
+        if (!paid || (state.value.enabled && !lightTheme)) return false
+        if (!preview && now.get(Calendar.MONTH) != Calendar.DECEMBER) return false
+        return p.getInt(KEY_OFFER, 0) != offerSeason(now)
+    }
+
+    private fun offerSeason(now: Calendar = nowCalendar()): Int =
+        Calendar.getInstance().apply { timeInMillis = nextNewYear(now) }.get(Calendar.YEAR)
+
+    fun markOfferAnswered() {
+        prefs?.edit()?.putInt(KEY_OFFER, offerSeason())?.apply()
+    }
+
+    /** Accepting: the decor on (the dark theme is set by the caller). */
+    fun acceptOffer() {
+        markOfferAnswered()
+        setEnabled(true)
+    }
 
     fun refresh() {
         val p = prefs ?: return

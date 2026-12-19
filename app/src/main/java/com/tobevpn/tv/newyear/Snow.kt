@@ -31,6 +31,11 @@ import kotlin.random.Random
  * 2nd or 3rd frame by turns: the fall jerked), and only the drawing is redone
  * each frame (no recomposition). No snow at all when the
  * TV's animations are turned off.
+ *
+ * One snowfall for the whole app: the flakes are made once per screen size and
+ * every flake's place is a function of one clock, so the splash and Home draw
+ * the same snow at the same moment, and as the splash fades over Home nothing
+ * changes (two random snowfalls crossed there before).
  */
 
 private const val FLAKES_PER_MEGAPIXEL = 48f
@@ -55,6 +60,13 @@ private class SnowField(val width: Float, val height: Float, density: Float) {
     init {
         val count = (width * height / 1_000_000f * FLAKES_PER_MEGAPIXEL).toInt().coerceIn(30, MAX_FLAKES)
         flakes = List(count) { make(density, y = random.nextFloat() * height) }
+    }
+
+    /** Where [f] is at [t] seconds of the app's clock: it falls and comes back over the top. */
+    fun y(f: Flake, t: Float): Float {
+        val span = height + f.radius * 3
+        val p = (f.y + f.speed * t) % span
+        return p - f.radius * 2
     }
 
     private fun make(density: Float, y: Float): Flake {
@@ -90,16 +102,6 @@ private class SnowField(val width: Float, val height: Float, density: Float) {
         )
     }
 
-    /** Moves the flakes on by [dt] seconds; a flake gone past the bottom comes back over the top. */
-    fun step(dt: Float) {
-        for (f in flakes) {
-            f.y += f.speed * dt
-            if (f.y - f.radius > height) {
-                f.y = -f.radius * 2
-                f.x = random.nextFloat() * width
-            }
-        }
-    }
 }
 
 /** The flake: a soft white dot, baked once and stamped for every flake. */
@@ -128,6 +130,10 @@ private fun animationsOn(context: android.content.Context): Boolean =
         1f,
     ) > 0f
 
+/** The app's one snowfall (see the top of this file) and the moment it began. */
+private val sharedField = arrayOfNulls<SnowField>(1)
+private val SNOW_EPOCH = System.nanoTime()
+
 @Composable
 fun NewYearSnow(light: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -136,20 +142,13 @@ fun NewYearSnow(light: Boolean, modifier: Modifier = Modifier) {
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
     val src = remember(sprite) { android.graphics.Rect(0, 0, sprite.width, sprite.height) }
     val dst = remember { RectF() }
-    val field = remember { arrayOfNulls<SnowField>(1) }
+    val field = sharedField
     // The time the flakes are drawn at; only the drawing reads it.
     val tick = remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
-        var last = 0L
         while (true) {
-            withFrameNanos { now ->
-                if (last == 0L) last = now
-                // A long pause (the screen was away) does not throw the flakes far.
-                field[0]?.step(((now - last) / 1e9f).coerceAtMost(0.1f))
-                last = now
-                tick.longValue = now
-            }
+            withFrameNanos { now -> tick.longValue = now }
         }
     }
 
@@ -161,14 +160,17 @@ fun NewYearSnow(light: Boolean, modifier: Modifier = Modifier) {
         } else {
             current
         }
-        val t = now / 1e9f
+        // Seconds of the app's snow clock (frame times share System.nanoTime's
+        // base; kept under an hour for float precision).
+        val t = ((now - SNOW_EPOCH).coerceAtLeast(0L) % 3_600_000_000_000L) / 1e9f
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             for (f in snow.flakes) {
                 val x = f.x + f.swayAmp * sin(t * f.swayFreq * 2f * PI.toFloat() + f.phase)
+                val y = snow.y(f, t)
                 paint.alpha = f.alpha
                 val r = f.radius * 1.6f // the sprite's soft edge
-                dst.set(x - r, f.y - r, x + r, f.y + r)
+                dst.set(x - r, y - r, x + r, y + r)
                 native.drawBitmap(sprite, src, dst, paint)
             }
         }

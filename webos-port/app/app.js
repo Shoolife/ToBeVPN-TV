@@ -76,7 +76,12 @@
   function text(id, value) { var el = byId(id); var v = value == null ? '' : String(value); if (el && el.textContent !== v) { el.textContent = v; } }
   function html(id, value) { var el = byId(id); if (el && el.getAttribute('data-html') !== value) { el.innerHTML = value; el.setAttribute('data-html', value); } }
   function addClass(el, name) { if (el && (' ' + el.className + ' ').indexOf(' ' + name + ' ') < 0) { el.className += ' ' + name; } }
-  function removeClass(el, name) { if (el) { el.className = el.className.replace(new RegExp('(^|\\s)' + name + '(?=\\s|$)', 'g'), ' ').replace(/^\s+|\s+$/g, ''); } }
+  // Written only when it changes: an unchanged class set again still made this
+  // WebKit restyle the element (and its subtree) on every status update.
+  function removeClass(el, name) {
+    if (!el || typeof el.className !== 'string' || (' ' + el.className + ' ').indexOf(' ' + name + ' ') < 0) { return; }
+    el.className = el.className.replace(new RegExp('(^|\\s)' + name + '(?=\\s|$)', 'g'), ' ').replace(/^\s+|\s+$/g, '');
+  }
   function toggleClass(el, name, yes) { if (yes) { addClass(el, name); } else { removeClass(el, name); } }
   function escapeHtml(value) { return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function decimal(value, digits) { var s = value.toFixed(digits); return LANG === 'ru' ? s.replace('.', ',') : s; }
@@ -242,7 +247,16 @@
   var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(now()); }, 16); };
   var splashFinished = false;
   var dataReady = false;
-  function revealApp() { if (splashFinished && dataReady) { addClass(byId('appRoot'), 'ready'); } }
+  /* The app is shown under the splash as soon as its data is in, so Home is
+     drawn while the splash still covers it and the splash fades straight into
+     it. Shown only after the splash, its first painting (the cards, frost and
+     snow at once) froze the TV for a third of a second as it appeared. */
+  function revealApp() { if (dataReady && (splashFinished || splashReveal)) { addClass(byId('appRoot'), 'ready'); } }
+  var splashReveal = false;
+  var homeBuiltEarly = false;
+  /* The splash's entrance is over and it stands still: Home may be painted
+     under it now (doing it during the entrance made the entrance stutter). */
+  var splashSettled = false;
 
 
   /* Material3 1.4.0 CircularProgressIndicator (indeterminate): 1080 deg linear
@@ -250,47 +264,102 @@
      linear between keyframes), sweep 0.1..0.87 linear over 3 s then back with
      EasingStandard; transparent track, round caps. */
   var standardEasing = cubicBezier(0.2, 0, 0, 1);
+  /* The M3 progress ring as a three-quarter ring spun by CSS: the
+     compositor turns it and no script runs per frame. Redrawing every ring's
+     arc from script each frame (and measuring each one) made screens with
+     many of them, the server list above all, stutter for seconds on a weak
+     LG TV. */
   function spinnerHtml(sizePx, strokePx, color) {
-    return '<svg class="m3-spinner" width="' + sizePx + '" height="' + sizePx + '" viewBox="0 0 ' + sizePx + ' ' + sizePx + '" data-size="' + sizePx + '" data-stroke="' + strokePx + '"><path fill="none" stroke="' + color + '" stroke-width="' + strokePx + '" stroke-linecap="round"/></svg>';
-  }
-  var spinnerLoop = false;
-  function animateSpinners() {
-    if (spinnerLoop) { return; } spinnerLoop = true;
-    (function frame() {
-      var screen = byId(currentScreen + 'Screen'); var list = [];
-      var all = document.querySelectorAll('.m3-spinner'); var i;
-      for (i = 0; i < all.length; i += 1) { if (all[i].offsetWidth) { list.push(all[i]); } }
-      if (!list.length && (!screen || !screen.querySelector('.m3-spinner'))) { spinnerLoop = false; return; }
-      var t = now() % 6000; var add = 0; var step = Math.floor(t / 1500); var inStep = t - step * 1500;
-      add = step * 90 + (inStep < 300 ? 90 * inStep / 300 : 90);
-      var progress = t < 3000 ? 0.1 + 0.77 * (t / 3000) : 0.87 - 0.77 * standardEasing((t - 3000) / 3000);
-      var rotation = 1080 * t / 6000 + add; var sweep = progress * 360;
-      for (i = 0; i < list.length; i += 1) {
-        var size = Number(list[i].getAttribute('data-size')); var stroke = Number(list[i].getAttribute('data-stroke'));
-        var r = (size - stroke) / 2; var c = size / 2;
-        var a0 = rotation * Math.PI / 180; var a1 = (rotation + sweep) * Math.PI / 180;
-        var d = 'M' + (c + r * Math.cos(a0)).toFixed(2) + ' ' + (c + r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + (sweep > 180 ? 1 : 0) + ' 1 ' + (c + r * Math.cos(a1)).toFixed(2) + ' ' + (c + r * Math.sin(a1)).toFixed(2);
-        list[i].firstChild.setAttribute('d', d);
-      }
-      raf(frame);
-    }());
+    // A ring of border with one quarter clear, turned by CSS. Not an SVG arc:
+    // this WebKit repaints a turning SVG every frame, an element it turns on
+    // the GPU.
+    return '<span class="m3-spinner" style="width:' + sizePx + 'px;height:' + sizePx + 'px;border-width:' + strokePx + 'px;border-color:' + color + ';border-top-color:transparent"></span>';
   }
 
+  // The rings spin by CSS now (spinnerHtml); kept for its callers.
+  function animateSpinners() {}
+
+
   /* SplashScreen.kt choreography. */
+  /* Home is put together under the splash a piece at a time: first its
+     cards one by one, then their frost one by one. Painted all at once it
+     stalled a weak TV for half a second and the splash's snow stopped dead
+     before it faded; this way each step is short. (Unseen: the splash covers
+     it.) */
+  var frostStaging = false;
+  var STAGE_STEP_MS = 90;
+  function stageFrost() {
+    frostStaging = true;
+    var tries = 0;
+    (function next() {
+      var card = document.querySelector('#homeScreen .card:not(.stage-on)');
+      if (card) { addClass(card, 'stage-on'); setTimeout(next, STAGE_STEP_MS); return; }
+      var frost = document.querySelector('#homeScreen .ny-frost:not(.frost-on)');
+      if (frost) { addClass(frost, 'frost-on'); setTimeout(next, STAGE_STEP_MS); return; }
+      // The frost may not be on the cards yet (newyear.js marks them a moment
+      // after Home is built): wait for it a little, then finish.
+      if (tries++ < 6 && document.body.className.indexOf(' ny') >= 0 && !document.querySelector('#homeScreen .ny-frost')) { setTimeout(next, 60); return; }
+      removeClass(document.body, 'frost-staging'); frostStaging = false;
+    }());
+  }
+  /* The splash, unseen by now, is taken apart a few pieces a frame (its flakes
+     kept animating unseen and held Home at 30 frames a second; removed at
+     once, they stalled the TV), then removed. */
+  function dismantleSplash(splash) {
+    (function step() {
+      var parts = splash.querySelectorAll('.ny-snow-css i, .ny-globe-ring i');
+      if (!parts.length) { if (splash.parentNode) { splash.parentNode.removeChild(splash); } return; }
+      for (var i = 0; i < Math.min(8, parts.length); i += 1) { parts[i].parentNode.removeChild(parts[i]); }
+      raf(step);
+    }());
+  }
   function runSplash() {
     var start = now(); var shield = byId('splashShield'); var main = byId('splashMain'); var trail = byId('splashTrail');
     var textEl = byId('splashText'); var glow = byId('splashGlow'); var splash = byId('splash');
+    var lastFrame = 0; var smooth = 0;
+    splash.__started = true;
+    var snowCanvas = document.querySelector('canvas.ny-snow-global'); if (snowCanvas) { addClass(snowCanvas, 'snow-in'); }
     function frame() {
-      var t = now() - start; var scale = 0.85 + 0.15 * progressOf(t, 0, 850); var shift = 1 - progressOf(t, 450, 750);
+      var t = now() - start;
+      // "Even again": no stall (this weak TV draws the splash at 15-30 frames
+      // a second, so a frame up to 70 ms is ordinary here).
+      var gap = lastFrame ? t - lastFrame : 0; lastFrame = t; smooth = gap && gap < 75 ? smooth + 1 : 0; var scale = 0.85 + 0.15 * progressOf(t, 0, 850); var shift = 1 - progressOf(t, 450, 750);
       var cycle = (t % 2400) / 1200; var pulse = 0.3 + 0.5 * (cycle <= 1 ? cycle : 2 - cycle); var text = progressOf(t, 900, 700);
-      shield.setAttribute('transform', 'translate(1200 1200) scale(' + scale + ') translate(-1200 -1200)');
-      shield.setAttribute('opacity', progressOf(t, 0, 600));
-      trail.setAttribute('opacity', progressOf(t, 450, 600)); trail.setAttribute('transform', 'translate(' + (-576 * shift) + ' 0)');
-      main.setAttribute('opacity', progressOf(t, 450, 600)); main.setAttribute('transform', 'translate(' + (-960 * shift) + ' 0)');
+      // The shield and both chevrons are layers of their own, moved by
+      // transforms the GPU applies: setting the SVG's own attributes made this
+      // WebKit repaint the whole 575 px logo every frame (20 frames a second).
+      shield.style.webkitTransform = 'scale(' + scale + ')'; shield.style.transform = shield.style.webkitTransform;
+      shield.style.opacity = progressOf(t, 0, 600);
+      // -576 and -960 of the logo's 2400 units, in px of its 575.
+      trail.style.opacity = progressOf(t, 450, 600); trail.style.webkitTransform = 'translate3d(' + (-138 * shift).toFixed(1) + 'px,0,0)'; trail.style.transform = trail.style.webkitTransform;
+      main.style.opacity = progressOf(t, 450, 600); main.style.webkitTransform = 'translate3d(' + (-230 * shift).toFixed(1) + 'px,0,0)'; main.style.transform = main.style.webkitTransform;
       textEl.style.opacity = text; textEl.style.webkitTransform = 'translate3d(0,' + (40 * (1 - text)) + 'px,0)'; textEl.style.transform = textEl.style.webkitTransform;
-      glow.style.opacity = pulse;
-      splash.style.opacity = 1 - progressOf(t, 2400, 450);
-      if (t < 2850) { raf(frame); } else { splash.parentNode.removeChild(splash); splashFinished = true; revealApp(); }
+      // The glow pulses by CSS (.splash-glow): it keeps going while the TV is
+      // busy building Home under the splash.
+      // Home's data is drawn into it first, and Home is shown under the splash
+      // a beat later: the two together made one long stall.
+      if (t >= 1700 && !splashSettled && homeBuiltEarly) { splashSettled = true; }
+      if (t >= 1700 && !splashSettled) { splashSettled = true; addClass(document.body, 'frost-staging'); releaseHeldStatus(); frostStaging = true; setTimeout(function () { splashReveal = true; revealApp(); setTimeout(stageFrost, STAGE_STEP_MS); }, STAGE_STEP_MS); }
+      // It leaves once Home has been drawn underneath and the frames run evenly
+      // again (painting Home stalls a weak TV for a moment): fading while that
+      // stall was still going made the change to Home jerk. The fade itself is
+      // a CSS transition the compositor runs, not set from here frame by frame.
+      var homeDrawn = byId('appRoot').className.indexOf('ready') >= 0 && !heldStatus && currentScreen !== 'loading' && !frostStaging;
+      if (t >= 2400 && ((homeDrawn && smooth >= 3) || t >= 4500)) {
+        var root = byId('appRoot'); var snow = NY && NY.snow ? NY.snow() : null;
+        // The snow carries on behind Home while Home fades in (seen through it
+        // for the fade), then goes into Home, behind its cards.
+        // The canvas copy of the snow takes over from the splash's (the same
+        // flakes in the same places), behind Home while Home fades in.
+        addClass(document.body, 'snow-through');
+        addClass(splash, 'leaving'); addClass(root, 'splash-fade');
+        // Then the splash, see-through by now, is left as it is: removing it
+        // (or even hiding it) with all its flakes at that moment stalled the TV
+        // at the very end of the change.
+        setTimeout(function () { splash.__gone = true; splashFinished = true; revealApp(); dismantleSplash(splash); setTimeout(maybeNewYearOffer, 600); }, 1300);
+        return;
+      }
+      raf(frame);
     }
     raf(frame);
   }
@@ -316,11 +385,25 @@
   var parentScreen = { speedHistory: 'speed', devices: 'settings', promocodes: 'settings', support: 'settings', referrals: 'settings', appFilter: 'settings' };
   var returnFocus = {};
   var navTimer = null;
+  /* Home, once shown, is only parked when left (unseen, its snow paused), not
+     taken out of the layout: on a weak LG TV rebuilding it on the way back
+     (its cards, frost and 90 snowflakes) stalled the slide both ways. */
+  var homeShown = false;
+  function putAway(el) {
+    if (el && el.id === 'homeScreen' && homeShown) { removeClass(el, 'hidden'); addClass(el, 'parked'); }
+    else { toggleClass(el, 'hidden', true); }
+  }
   function showScreen(name, keepFocus) {
     var id = name + 'Screen'; var previous = currentScreen; var prevEl = byId(previous + 'Screen'); var nextEl = byId(id);
     var animate = previous !== name && appScreens[previous] !== undefined && appScreens[name] !== undefined && prevEl && byId('appRoot').className.indexOf('ready') >= 0;
-    for (var i = 0; i < screenIds.length; i += 1) { if (screenIds[i] !== id && !(animate && screenIds[i] === previous + 'Screen')) { toggleClass(byId(screenIds[i]), 'hidden', true); } }
-    removeClass(nextEl, 'hidden');
+    for (var i = 0; i < screenIds.length; i += 1) { if (screenIds[i] !== id && !(animate && screenIds[i] === previous + 'Screen')) { putAway(byId(screenIds[i])); } }
+    removeClass(nextEl, 'hidden'); removeClass(nextEl, 'parked');
+    // The app's snow shows through Home only while Home stands still; Home's
+    // own backdrop covers it during a slide (and on every other screen).
+    toggleClass(document.body, 'snow-through', name === 'home' && !animate);
+    if (name === 'home') { homeShown = true; }
+    // The new screen's cards frosted now, before the slide, not repainted mid-way.
+    if (NY && NY.frost) { NY.frost(nextEl); }
     currentScreen = name;
     if (animate) {
       // Forward slides toward Start, Back (to Home) toward End.
@@ -332,7 +415,8 @@
         addClass(nextEl, 'nav-anim'); addClass(prevEl, 'nav-anim');
         setTransform(nextEl, 0, 1); setTransform(prevEl, -dir * 100, 0);
       navTimer = setTimeout(function () {
-        navTimer = null; addClass(prevEl, 'hidden'); removeClass(prevEl, 'nav-anim'); removeClass(nextEl, 'nav-anim');
+        navTimer = null; putAway(prevEl); removeClass(prevEl, 'nav-anim'); removeClass(nextEl, 'nav-anim');
+        if (currentScreen === 'home') { addClass(document.body, 'snow-through'); var sn = document.querySelector('canvas.ny-snow-global'); if (sn) { removeClass(sn, 'snow-in'); void sn.offsetWidth; addClass(sn, 'snow-in'); } }
         clearTransform(prevEl); clearTransform(nextEl);
       }, 330);
       }); });
@@ -343,7 +427,8 @@
   }
   /* Heavy re-renders wait for the running slide: it only stays smooth while nothing repaints. */
   function afterNav(fn) { if (navTimer) { setTimeout(function () { afterNav(fn); }, 60); } else { fn(); } }
-  function setTransform(el, percent, opacity) { el.style.webkitTransform = 'translateX(' + percent + '%)'; el.style.transform = el.style.webkitTransform; el.style.opacity = opacity; }
+  // The position only: the screens slide without fading (see .nav-anim).
+  function setTransform(el, percent) { el.style.webkitTransform = 'translateX(' + percent + '%)'; el.style.transform = el.style.webkitTransform; }
   function clearTransform(el) { el.style.webkitTransform = ''; el.style.transform = ''; el.style.opacity = ''; }
   function fail(error) { busy = false; text('errorText', error.message || String(error)); showScreen('error'); }
 
@@ -362,7 +447,10 @@
         if (label.offsetWidth > 332) { size = Math.max(22, Math.floor(28 * 332 / label.offsetWidth)); label.style.fontSize = size + 'px'; }
         byId('homeUsageBar').style.width = label.offsetWidth ? label.offsetWidth + 'px' : '100%';
       }
-      var fill = byId('homeUsageFill'); fill.style.width = (progress * 100) + '%'; fill.style.background = progress < 0.7 ? '#4caf50' : (progress < 0.9 ? '#ff9800' : '#f44336');
+      // Set only when they change: this runs on every status update (every 2 s).
+      var fill = byId('homeUsageFill'); var fillWidth = (progress * 100) + '%'; var fillColor = progress < 0.7 ? '#4caf50' : (progress < 0.9 ? '#ff9800' : '#f44336');
+      if (fill.getAttribute('data-w') !== fillWidth) { fill.style.width = fillWidth; fill.setAttribute('data-w', fillWidth); }
+      if (fill.getAttribute('data-c') !== fillColor) { fill.style.background = fillColor; fill.setAttribute('data-c', fillColor); }
       var reset = resetDate(a); var exhausted = used >= limit; var whenText = reset ? resetWhen(reset) : '';
       var note = exhausted ? (reset ? t('traffic_exhausted_reset', whenText) : t('traffic_exhausted')) : (reset ? t('traffic_reset_short', whenText) : '');
       var noteEl = byId('homeUsageNote'); noteEl.textContent = note; toggleClass(noteEl, 'hidden', !note); toggleClass(noteEl, 'exhausted', exhausted);
@@ -394,7 +482,7 @@
     }
     ping = server ? pings[selectedIndex] : 0;
     toggleClass(byId('homePing'), 'hidden', !(ping > 0));
-    if (ping > 0) { var strong = byId('homePing').getElementsByTagName('strong')[0]; strong.textContent = ping; strong.style.color = pingColor(ping); }
+    if (ping > 0) { var strong = byId('homePing').getElementsByTagName('strong')[0]; if (strong.textContent !== String(ping)) { strong.textContent = ping; } var pc = pingColor(ping); if (strong.getAttribute('data-c') !== pc) { strong.style.color = pc; strong.setAttribute('data-c', pc); } }
     text('sessionTraffic', formatBytesLatin(status.session_bytes)); text('sessionTime', formatClock(status.session_seconds));
     renderStats(status); renderAccount(status);
     toggleClass(byId('routeBadge'), 'vpn', connected); text('routeBadge', connected ? t('speed_via_vpn') : t('speed_direct'));
@@ -649,9 +737,17 @@
     setRefreshSpinning();
     if (!servers.length) {
       // isLoading: a spinner; an error: its text in the error colour; else "no servers".
+      grid.__key = null;
       grid.innerHTML = serversLoading ? '<div class="center-message">' + spinnerHtml(80, 8, '#4caf50') + '</div>' : (serversError ? '<p class="list-message list-error">' + escapeHtml(serversError || t('servers_load_error')) + '</p>' : '<p class="list-message">' + t('servers_empty') + '</p>');
       animateSpinners(); updateCues(grid); return;
     }
+    // The same servers in the same order and selection as already shown: only
+    // their pings change, in place. Rebuilding the whole grid (21 frosted
+    // cards with flags) after every refresh stalled a weak LG TV for 0.3 s.
+    // (The selected index only matters when it is shown: not in automatic mode.)
+    var key = [LANG, document.body.className, admin, automaticSelection, automaticSelection ? -1 : selectedIndex, order.join(',')].concat(servers.map(function (sv) { return sv.name + '|' + sv.country + '|' + sv.protocol + '|' + sv.address + '|' + sv.port; })).join('\n');
+    if (grid.__key === key && grid.getElementsByClassName('server-item').length) { updateServerChips(); updateCues(grid); return; }
+    grid.__key = key;
     for (r = 0; r < order.length; r += 2) {
       out += '<div class="server-row">';
       for (c = r; c < r + 2; c += 1) {
@@ -1318,8 +1414,20 @@
     };
     bridge.call('luna://org.webosbrew.hbchannel.service/exec', JSON.stringify({ command: 'sh ' + appDir() + '/setup/setup.sh > /tmp/tobevpn-setup.log 2>&1; echo tobevpn-setup:$?' }));
   }
+  /* The first status is fetched at once but drawn only once the splash stands
+     still: building Home (and its server list) while the splash came in made
+     the entrance stutter on a weak LG TV. */
+  var heldStatus = null;
+  function releaseHeldStatus() { var run = heldStatus; heldStatus = null; if (run) { run(); } }
   function loadStatus(initial) {
     request('GET', '/api/status', null, function (error, status) {
+      if (initial && byId('splash') && splashStarted && !splashSettled) { heldStatus = function () { handleStatus(initial, error, status); }; return; }
+      handleStatus(initial, error, status);
+      if (initial && byId('splash') && !splashStarted) { homeBuiltEarly = true; splashReveal = true; revealApp(); startSplash(); }
+    });
+  }
+  function handleStatus(initial, error, status) {
+    (function () {
       var packaged = window.TOBEVPN_BUILD && window.TOBEVPN_BUILD.service;
       if (initial && !setupTried && (error || (packaged && status && status.versions && status.versions.app !== packaged))) {
         dataReady = true; revealApp();
@@ -1333,7 +1441,8 @@
       }
       renderHome(status);
       if (initial) {
-        renderServers();
+        // The server list is built when it is opened (showServers), not at
+        // start: building and measuring it hidden cost a weak TV 0.2 s here.
         measurePings();
         checkUpdateOnce();
         // MainViewModel init: servers and the account sync, then a fresh automatic choice.
@@ -1341,7 +1450,7 @@
         var target = String(window.location.hash || '').replace(/^#/, '');
         if (/^(servers|stats|speed|subscription|settings)$/.test(target)) { navigate(target); } else { showScreen('home'); }
       } else if (currentScreen === 'loading' || currentScreen === 'error' || authScreens[currentScreen]) { stopPairing(); showScreen('home'); }
-    });
+    }());
   }
   /* OnboardingScreen.kt -> MobileAppInstallScreen.kt -> PairingScreen.kt, with PairingViewModel.kt. */
   var authScreens = { onboarding: 1, install: 1, pair: 1 };
@@ -1435,10 +1544,11 @@
     if (name === 'speed') { openSpeed(); }
     if (name === 'speedHistory') { loadSpeedHistory(renderSpeedHistory); }
     if (parentScreen[name] === 'settings') { returnFocus[name] = document.activeElement; }
-    if (name === 'devices') { renderDevices(); loadDevices(); }
-    if (name === 'promocodes') { renderPromocodes(); loadPromocodes(); }
+    // The loaders draw their loading state themselves: one render on opening, not two.
+    if (name === 'devices') { loadDevices(); }
+    if (name === 'promocodes') { loadPromocodes(); }
     if (name === 'support') { renderSupport(); }
-    if (name === 'referrals') { renderReferrals(); loadReferrals(true); }
+    if (name === 'referrals') { loadReferrals(true); }
     if (name === 'appFilter') { renderAppFilter(); }
     if (name === 'subscription') { subFocus.tab = null; subFocus.left = null; renderSubscription(); loadPlans(); }
     if (name === 'settings') { settingsPage = 0; for (var k = 1; k < 3; k += 1) { addClass(byId('settingsPage' + k), 'hidden'); } showSettingsPage(0); }
@@ -1575,12 +1685,29 @@
 
   /* TvConfirmationDialog.kt: the safe action is focused first. */
   function confirmDialog(o) {
-    var el = openDialog('<div class="confirm-card' + (o.centered ? ' centered' : '') + '"><h2>' + escapeHtml(o.title) + '</h2><p>' + escapeHtml(o.message) + '</p><div class="confirm-row"><button class="confirm-btn cancel focusable">' + escapeHtml(o.cancel || t('cancel')) + '</button><button class="confirm-btn ok focusable' + (o.destructive ? ' danger' : '') + '">' + escapeHtml(o.confirm) + '</button></div></div>', { focus: '.cancel' });
-    el.querySelector('.cancel').onclick = closeDialog;
+    var el = openDialog('<div class="confirm-card' + (o.centered ? ' centered' : '') + '"><h2>' + escapeHtml(o.title) + '</h2><p>' + escapeHtml(o.message) + '</p><div class="confirm-row"><button class="confirm-btn cancel focusable">' + escapeHtml(o.cancel || t('cancel')) + '</button><button class="confirm-btn ok focusable' + (o.destructive ? ' danger' : '') + '">' + escapeHtml(o.confirm) + '</button></div></div>', { focus: o.focusConfirm ? '.ok' : '.cancel' });
+    el.querySelector('.cancel').onclick = function () { closeDialog(); if (o.onCancel) { o.onCancel(); } };
     el.querySelector('.ok').onclick = function () { closeDialog(); o.onConfirm(); };
     fitText(el.querySelector('.ok'), 30, 24);
   }
   function fitText(el, max, min) { var size = max; el.style.fontSize = size + 'px'; while (size > min && el.scrollWidth > el.clientWidth + 1) { size -= 1; el.style.fontSize = size + 'px'; } }
+
+  /* The New Year offer (newyear.js offerDue): once Home is up after the splash,
+     no other dialog open. "Not now" (or Back) answers it too. */
+  var nyOfferAsked = false;
+  function maybeNewYearOffer() {
+    if (nyOfferAsked || !NY || !NY.offerDue || !splashFinished || currentScreen !== 'home' || topDialog()) { return; }
+    var a = currentStatus && currentStatus.linked ? (currentStatus.account || {}) : null; if (!a) { return; }
+    var st = String(a.status || '').toLowerCase();
+    var paid = a.is_admin === true || (!!a.plan_name && st !== 'trial' && st !== 'expired' && st !== 'disabled' && st !== 'limited');
+    if (!NY.offerDue(paid, document.body.className.indexOf('light') >= 0)) { return; }
+    nyOfferAsked = true;
+    var answered = false;
+    confirmDialog({ title: NY.offerTitle(), message: t('newyear_offer_text'), cancel: t('newyear_offer_later'), confirm: t('newyear_offer_accept'), centered: true, focusConfirm: true,
+      onConfirm: function () { answered = true; NY.answerOffer(true); setTheme('dark'); },
+      onCancel: function () { answered = true; NY.answerOffer(false); } });
+    var entry = topDialog(); if (entry) { var prev = entry.onClose; entry.onClose = function () { if (prev) { prev(); } if (!answered) { NY.answerOffer(false); } }; }
+  }
 
   /* What is new on webOS in 1.0.39. */
   var whatsNew = [['i-sparkle', 'whats_new_webos_newyear_v1039'], ['i-gift', 'whats_new_workshop_v1039'], ['i-star', 'whats_new_year_summary_v1039']];
@@ -1618,7 +1745,7 @@
   function renderUpdateRow() {
     var label = byId('settingsVersion'); var button = document.querySelector('#settingsScreen .check-button');
     if (label) { label.textContent = upd.state === 'available' && upd.info ? t('update_available_short', appVersion(), upd.info.version) : t('update_check_uptodate', appVersion()); }
-    if (button) { button.innerHTML = (upd.inFlight ? spinnerHtml(32, 4, 'currentColor') + '<span style="margin-left:16px">' : '<span>') + escapeHtml(t('update_check_button')) + '</span>'; animateSpinners(); }
+    if (button) { var checkHtml = (upd.inFlight ? spinnerHtml(32, 4, 'currentColor') + '<span style="margin-left:16px">' : '<span>') + escapeHtml(t('update_check_button')) + '</span>'; if (button.getAttribute('data-html') !== checkHtml) { button.innerHTML = checkHtml; button.setAttribute('data-html', checkHtml); } animateSpinners(); }
   }
   function applyUpdate(snapshot) {
     upd.state = snapshot.state; upd.info = snapshot.info; upd.downloaded = snapshot.downloaded || 0; upd.error = snapshot.error || '';
@@ -1752,7 +1879,7 @@
         if (error) { devices.error = t('devices_load_error'); }
         else if (r.status < 300 && r.body && r.body.success && r.body.data) { devices.data = r.body.data; devices.self = r.device_id; }
         else { devices.error = (r.body && r.body.message) || t('devices_load_error'); }
-        renderDevices();
+        afterNav(renderDevices);
       });
     });
   }
@@ -1820,7 +1947,7 @@
     if (promo.loading) { return; }
     var started = promo.history ? now() : 0; promo.loading = true; renderPromocodes();
     var left = 2; var history = null; var discount = 0; var failed = false;
-    function finish() { left -= 1; if (left) { return; } minDelay(started, function () { promo.loading = false; if (!failed) { promo.history = history; promo.discount = discount; } renderPromocodes(); }); }
+    function finish() { left -= 1; if (left) { return; } minDelay(started, function () { promo.loading = false; if (!failed) { promo.history = history; promo.discount = discount; } afterNav(renderPromocodes); }); }
     bot('GET', 'api/user/promocodes?limit=50&offset=0', null, function (error, r) {
       if (!error && r.status < 300 && r.body && r.body.success) { history = r.body.data || { total: 0, promocodes: [] }; } else { failed = true; }
       finish();
@@ -1892,11 +2019,15 @@
     input.onkeydown = function (e) { if (e.keyCode === 13 && promo.code.replace(/\s/g, '')) { e.preventDefault(); input.blur(); activatePromocode(); } };
     byId('promoApply').onclick = activatePromocode;
     var list = byId('promoList');
-    if (list) { var rows = list.getElementsByClassName('promo-item'); for (i = 0; i < rows.length; i += 1) { rows[i].onfocus = function () { keepVisible(list, this); }; } updateCues(list); }
+    if (list) { var rows = list.getElementsByClassName('promo-item'); for (i = 0; i < rows.length; i += 1) { rows[i].onfocus = function () { keepVisible(list, this); }; } list.onscroll = function () { updateCues(list); }; updateCues(list); }
     if (focusedSel) { var f = body.querySelector(focusedSel); if (f && !f.disabled) { f.focus(); } }
     animateSpinners();
   }
-  function loaderHtml() { return '<div class="brand-loader inline-loader"><svg class="loader-ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" stroke="rgba(127,127,127,.18)" stroke-width="3"/><g class="loader-arc"><circle cx="42" cy="42" r="39" fill="none" stroke="url(#ring-gradient)" stroke-width="3" stroke-linecap="round" stroke-dasharray="150 245"/></g></svg><div class="loader-shield"><span class="loader-glow"></span><svg viewBox="0 0 2400 2400"><use xlink:href="#brand-icon"></use></svg></div></div>'; }
+  /* Its own gradient for the ring: the one in the start screen's loader lies
+     in a hidden screen, and this WebKit draws nothing for a stroke whose
+     gradient is not rendered: only the grey track showed, no turning arc. */
+  var loaderSeq = 0;
+  function loaderHtml() { loaderSeq += 1; var gid = 'ring-gradient-' + loaderSeq; return '<div class="brand-loader inline-loader"><svg class="loader-ring" viewBox="0 0 84 84"><defs><linearGradient id="' + gid + '" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="84" y2="84"><stop offset="0" stop-color="#00deac"/><stop offset="1" stop-color="#0fa2ed" stop-opacity="0"/></linearGradient></defs><circle cx="42" cy="42" r="39" fill="none" stroke="rgba(127,127,127,.18)" stroke-width="3"/><g class="loader-arc"><circle cx="42" cy="42" r="39" fill="none" stroke="url(#' + gid + ')" stroke-width="3" stroke-linecap="round" stroke-dasharray="150 245"/></g></svg><div class="loader-shield"><span class="loader-glow"></span><svg viewBox="0 0 2400 2400"><use xlink:href="#brand-icon"></use></svg></div></div>'; }
   var inlineLoop = false;
   function runInlineLoaders() {
     if (inlineLoop) { return; } inlineLoop = true; var start = now();
@@ -1927,10 +2058,26 @@
     for (i = 0; i < cards.length; i += 1) {
       cards[i].onclick = function () {
         var open = this.className.indexOf('open') >= 0; var j;
+        // The new heights are set at once (one layout), and every card that
+        // moved because of it slides from where it was (a transform the GPU
+        // runs): animating the height relaid both columns every frame, and a
+        // weak LG TV drew the opening at 20-30 frames a second.
+        var before = [];
+        for (j = 0; j < cards.length; j += 1) { before.push(cards[j].getBoundingClientRect().top); }
         for (j = 0; j < cards.length; j += 1) { if (cards[j] !== this && cards[j].className.indexOf('open') >= 0) { removeClass(cards[j], 'open'); cards[j].lastChild.style.height = '0px'; } }
         toggleClass(this, 'open', !open);
         var answer = this.lastChild; answer.style.height = open ? '0px' : answer.firstChild.offsetHeight + 'px';
-        var card = this; setTimeout(function () { keepVisible(list, card); }, 290);
+        if (!open) { removeClass(answer, 'faq-in'); void answer.offsetWidth; addClass(answer, 'faq-in'); }
+        var moved = [];
+        for (j = 0; j < cards.length; j += 1) {
+          var dy = before[j] - cards[j].getBoundingClientRect().top;
+          if (Math.abs(dy) > 0.5) { removeClass(cards[j], 'faq-slide'); cards[j].style.webkitTransform = 'translateY(' + dy + 'px)'; cards[j].style.transform = cards[j].style.webkitTransform; moved.push(cards[j]); }
+        }
+        if (moved.length) {
+          void list.offsetWidth;
+          for (j = 0; j < moved.length; j += 1) { addClass(moved[j], 'faq-slide'); moved[j].style.webkitTransform = ''; moved[j].style.transform = ''; }
+        }
+        var card = this; setTimeout(function () { for (j = 0; j < moved.length; j += 1) { removeClass(moved[j], 'faq-slide'); } keepVisible(list, card); }, 290);
       };
       cards[i].onfocus = function () { keepVisible(list, this); };
     }
@@ -2251,6 +2398,20 @@
   if (NY) { NY.init(); }
   byId('promoRefresh').onclick = function () { loadPromocodes(); }; byId('refRefresh').onclick = function () { loadReferrals(true); }; byId('supportContact').onclick = showSupportQr;
   bindBack(document);
-  runSplash(); runLoader();
-  window.addEventListener('load', function () { setTimeout(function(){loadStatus(true);},180); setInterval(function(){if(!busy&&!navTimer&&currentStatus&&currentStatus.linked){loadStatus(false);}},2000); });
+  // The splash's animation starts once the page has loaded (its scripts,
+  // pictures and fonts): started while the TV was still loading the app, its
+  // first half second stuttered. Until then only its dark background shows.
+  runLoader();
+  /* Home is built first, while only the splash's dark background shows, and
+     the splash's animation starts after: then nothing heavy runs behind it (the
+     snow, drawn by script, stuttered at every step of building Home under
+     it). If the data is slow, the splash starts anyway after 2.5 s and Home is
+     built under it as before. */
+  var splashStarted = false;
+  function startSplash() { if (splashStarted) { return; } splashStarted = true; raf(function () { raf(runSplash); }); }
+  window.addEventListener('load', function () {
+    setTimeout(startSplash, 2500);
+    loadStatus(true);
+    setInterval(function () { var sp = byId('splash'); if (sp && !sp.__gone) { return; } maybeNewYearOffer(); if (!busy && !navTimer && currentStatus && currentStatus.linked) { loadStatus(false); } }, 2000);
+  });
 }());

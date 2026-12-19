@@ -152,6 +152,16 @@ fun MainScreen(
     var showWorkshop by remember { mutableStateOf(false) }
     val newYearChipFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var showYearSummary by remember { mutableStateOf(false) }
+    // From 1 December (checked each minute): the New Year mood offered once.
+    var newYearOffer by remember { mutableStateOf(false) }
+    val paidPlan = (authState as? AuthState.Authenticated)?.plan.let { it == UserPlan.PAID || it == UserPlan.ADMIN }
+    val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    LaunchedEffect(paidPlan, lightTheme, newYear.enabled) {
+        while (true) {
+            newYearOffer = com.tobevpn.tv.newyear.NewYear.offerDue(paidPlan, lightTheme)
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
     val activity = LocalActivity.current
 
     // Re-sync on every resume (e.g. after payment in Telegram)
@@ -494,6 +504,19 @@ fun MainScreen(
     if (showYearSummary) {
         com.tobevpn.tv.newyear.YearSummaryOverlay(onDismiss = { showYearSummary = false })
     }
+    if (newYearOffer && !showBlockedDialog && !showYearSummary) {
+        NewYearOfferDialog(
+            onAccept = {
+                newYearOffer = false
+                com.tobevpn.tv.newyear.NewYear.acceptOffer()
+                viewModel.setDarkThemeForNewYear()
+            },
+            onDismiss = {
+                newYearOffer = false
+                com.tobevpn.tv.newyear.NewYear.markOfferAnswered()
+            },
+        )
+    }
 }
 
 /**
@@ -781,6 +804,39 @@ private fun SubscriptionReminderBanner(
 }
 
 private const val SUBSCRIPTION_REMINDER_CLOCK_MAX_DELAY_MS = 60L * 60L * 1000L
+
+/** From 1 December: «До Нового года … — включить новогоднее настроение?» (as on the phone). */
+@Composable
+private fun NewYearOfferDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val days = com.tobevpn.tv.newyear.NewYear.daysToNewYear()
+    val accept = remember { androidx.compose.ui.focus.FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "🎄 " + androidx.compose.ui.res.pluralStringResource(R.plurals.newyear_offer_title, days, days),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.newyear_offer_text),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onAccept, modifier = Modifier.focusRequester(accept)) {
+                Text(stringResource(R.string.newyear_offer_accept))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.newyear_offer_later)) }
+        },
+    )
+    LaunchedEffect(Unit) { runCatching { accept.requestFocus() } }
+}
 
 @Composable
 private fun BlockedDialog(onDismiss: () -> Unit) {

@@ -616,6 +616,13 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <plurals name="newyear_offer_title">
+        <item quantity="one">%d day to the New Year</item>
+        <item quantity="other">%d days to the New Year</item>
+    </plurals>
+    <string name="newyear_offer_text">Turn on the New Year mood?</string>
+    <string name="newyear_offer_accept">Turn on</string>
+    <string name="newyear_offer_later">Not now</string>
     <string name="santa_workshop_title">Santa\'s workshop</string>
     <string name="santa_workshop_ready">Presents for ToBeVPN users are %1$d%% ready</string>
     <string name="santa_workshop_text">Santa is already wrapping the presents. Look in here at the New Year: a surprise will be waiting for you.</string>

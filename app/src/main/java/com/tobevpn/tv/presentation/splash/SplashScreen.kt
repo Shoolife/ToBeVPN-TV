@@ -115,6 +115,10 @@ fun SplashScreen(
     val textAlpha = remember { Animatable(0f) }
     val textOffset = remember { Animatable(20f) }
     val screenAlpha = remember { Animatable(1f) }
+    // The globe and the name leave first; then the background goes and Home
+    // shows (the two never show together). The snow stays to the end: Home's
+    // is the same snow in the same places, so it only goes on falling.
+    val contentAlpha = remember { Animatable(1f) }
     // The globe is shaken as it appears (it rocks on its base), and the
     // shield in it lags behind and sways on after it.
     val globeTilt = remember { Animatable(0f) }
@@ -193,6 +197,7 @@ fun SplashScreen(
                     while (!readyToLeave() && System.currentTimeMillis() - waitedFrom < LEAVE_WAIT_MAX_MS) {
                         delay(50)
                     }
+                    contentAlpha.animateTo(0f, tween(EXIT_MS, easing = FastOutSlowInEasing))
                     screenAlpha.animateTo(0f, tween(EXIT_MS, easing = FastOutSlowInEasing))
                 }
             }
@@ -218,7 +223,10 @@ fun SplashScreen(
         val k = base.value / PHONE_ICON_BOX_DP
         val iconBox = base * ICON_SCALE
         if (newYear) com.tobevpn.tv.newyear.NewYearSnow(light = !isDarkTheme)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer { alpha = contentAlpha.value },
+        ) {
             Box(
                 modifier = Modifier
                     .size(iconBox)
