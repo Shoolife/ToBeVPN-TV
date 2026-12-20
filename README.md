@@ -8,6 +8,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Shoolife/ToBeVPN-TV?display_name=tag&sort=date&color=4CAF50&label=release)](https://github.com/Shoolife/ToBeVPN-TV/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android%20TV-9%2B-3A8DFF?logo=androidtv&logoColor=white)](#)
+[![LG webOS](https://img.shields.io/badge/LG%20webOS-3.x%2B-A50034?logo=lg&logoColor=white)](webos-port/)
 
 </div>
 
@@ -15,7 +16,7 @@
 
 ## Что это
 
-ToBeVPN TV — нативный клиент к VPN-сети для телевизоров и приставок на Android TV. Защищённое подключение, управление подпиской, привязка устройства через QR, выбор серверов с пингом и встроенный обновлятор — всё это в leanback-интерфейсе, полностью управляемом с пульта (D-pad).
+ToBeVPN TV — нативный клиент к VPN-сети для телевизоров и приставок на Android TV. Защищённое подключение, управление подпиской, привязка устройства через QR, сетка серверов с пингом и автоматическим выбором лучшего, встроенный обновлятор — всё это в интерфейсе под телевизор, полностью управляемом с пульта (D-pad).
 
 Для телевизоров LG на webOS с root-доступом (Homebrew Channel) есть отдельная версия в [`webos-port/`](webos-port/). Обе выходят под одним тегом `v*-tv`: в релизе лежат APK и AAB для Android TV и `ToBeVPN-TV-<версия>-webos.ipk` для LG.
 
@@ -23,15 +24,19 @@ ToBeVPN TV — нативный клиент к VPN-сети для телеви
 
 | | |
 |--|--|
-| 🛡️ **Защищённое подключение** | Современный протокол с маскировкой трафика, системный VPN через TUN |
-| 📺 **Leanback UI** | Интерфейс под телевизор, полная навигация пультом (D-pad) |
+| 🛡️ **Защищённое подключение** | VLESS + REALITY (XHTTP) и Hysteria2 на ядре Xray, системный VPN через TUN |
+| 📺 **Интерфейс под ТВ** | Полная навигация пультом (D-pad), тёмная и светлая темы |
 | 🔐 **Привязка по QR** | Вход без логина/пароля — сканирование QR камерой телефона |
 | 💳 **Подписка** | Текущий тариф, лимиты, продление и покупка через Telegram (QR) |
-| 🌍 **Выбор сервера** | Список нод с пингом, флагами и статусом online / недоступен |
+| 🌍 **Выбор сервера** | Сетка серверов с пингом и флагами, автовыбор самого быстрого, недоступные уходят вниз |
+| 🎯 **Приложения VPN** | Все приложения, только выбранные или все, кроме выбранных |
 | 🖥️ **Управление устройствами** | Просмотр и отвязка привязанных устройств |
 | 🚦 **Speed test** | Замер скорости, в том числе через активный туннель |
 | 📈 **Статистика** | Локальные сессии, трафик и длительность подключения |
 | 🔄 **Обновления** | Google Play обновляет магазинную сборку; APK с GitHub сохраняет встроенное обновление |
+| 🎁 **Рефералы и промокоды** | Приглашения, бонусы и скидки прямо с телевизора |
+| 🛟 **Поддержка и диагностика** | Частые вопросы, связь с поддержкой, сбор логов |
+| 🎄 **Новогоднее оформление** | Снег, иней на карточках и праздничная заставка с 1 декабря по 14 января (отключается в настройках) |
 | 🌐 **RU / EN** | Переключение языка интерфейса |
 | 🔒 **Шифрование данных** | Локальная БД зашифрована, ключ в Android Keystore |
 | 🛟 **Fallback proxy** | При недоступности основного бэкенда — автоматический повтор через резервный маршрут |
@@ -51,24 +56,14 @@ ToBeVPN TV — нативный клиент к VPN-сети для телеви
       <td><img src="docs/screenshots/tv/subscription.png" alt="Подписка ToBeVPN Android TV" width="260" /></td>
     </tr>
     <tr>
-      <td align="center"><b>Статистика</b></td>
       <td align="center"><b>Тест скорости</b></td>
       <td align="center"><b>Устройства</b></td>
+      <td align="center"><b>Настройки</b></td>
     </tr>
     <tr>
-      <td><img src="docs/screenshots/tv/statistics.png" alt="Статистика ToBeVPN Android TV" width="260" /></td>
       <td><img src="docs/screenshots/tv/speed-test.png" alt="Тест скорости ToBeVPN Android TV" width="260" /></td>
       <td><img src="docs/screenshots/tv/devices.png" alt="Управление устройствами ToBeVPN Android TV" width="260" /></td>
-    </tr>
-    <tr>
-      <td align="center"><b>Настройки</b></td>
-      <td></td>
-      <td></td>
-    </tr>
-    <tr>
       <td><img src="docs/screenshots/tv/settings.png" alt="Настройки ToBeVPN Android TV" width="260" /></td>
-      <td></td>
-      <td></td>
     </tr>
   </table>
 </div>
@@ -83,12 +78,13 @@ ToBeVPN TV — нативный клиент к VPN-сети для телеви
 ## Связанные репозитории
 
 - **Android-клиент:** [ToBeVPN-Android](https://github.com/Shoolife/ToBeVPN-Android) — нативный клиент для телефонов
-- **Desktop-клиент:** [ToBeVPN-Desktop](https://github.com/Shoolife/ToBeVPN-Desktop) — Linux / Windows
+- **Desktop-клиент:** [ToBeVPN-Desktop](https://github.com/Shoolife/ToBeVPN-Desktop) — Windows / Linux / macOS
 
 ## Roadmap
 
-- [ ] Поддержка протокола Hysteria
-- [ ] Auto-server selection по latency
+- [x] Поддержка протокола Hysteria2
+- [x] Автовыбор сервера по задержке
+- [x] Версия для LG webOS
 - [ ] Виджет быстрого подключения на главном экране Android TV
 - [ ] Поддержка пульта с голосовым вводом для поиска сервера
 
