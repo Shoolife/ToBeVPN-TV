@@ -8,7 +8,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/Shoolife/ToBeVPN-TV?display_name=tag&sort=date&color=4CAF50&label=release)](https://github.com/Shoolife/ToBeVPN-TV/releases/latest)
 [![Android TV](https://img.shields.io/badge/Android%20TV-9%2B-3A8DFF?logo=androidtv&logoColor=white)](#)
-[![LG webOS](https://img.shields.io/badge/LG%20webOS-3.x%2B-A50034?logo=lg&logoColor=white)](webos-port/)
+[![LG webOS](https://img.shields.io/badge/LG%20webOS-3.x%2B-A50034)](webos-port/)
 
 </div>
 
