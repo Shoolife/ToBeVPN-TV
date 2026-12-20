@@ -51,9 +51,9 @@ ToBeVPN TV — нативный клиент к VPN-сети для телеви
       <td align="center"><b>Подписка</b></td>
     </tr>
     <tr>
-      <td><img src="docs/screenshots/tv/home.png" alt="Главный экран ToBeVPN Android TV" width="260" /></td>
-      <td><img src="docs/screenshots/tv/servers.png" alt="Выбор сервера ToBeVPN Android TV" width="260" /></td>
-      <td><img src="docs/screenshots/tv/subscription.png" alt="Подписка ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/home.png" alt="Главный экран ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/servers.png" alt="Выбор сервера ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/subscription.png" alt="Подписка ToBeVPN Android TV" width="260" /></td>
     </tr>
     <tr>
       <td align="center"><b>Тест скорости</b></td>
@@ -61,9 +61,9 @@ ToBeVPN TV — нативный клиент к VPN-сети для телеви
       <td align="center"><b>Настройки</b></td>
     </tr>
     <tr>
-      <td><img src="docs/screenshots/tv/speed-test.png" alt="Тест скорости ToBeVPN Android TV" width="260" /></td>
-      <td><img src="docs/screenshots/tv/devices.png" alt="Управление устройствами ToBeVPN Android TV" width="260" /></td>
-      <td><img src="docs/screenshots/tv/settings.png" alt="Настройки ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/speed-test.png" alt="Тест скорости ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/devices.png" alt="Управление устройствами ToBeVPN Android TV" width="260" /></td>
+      <td><img src="docs/screenshots/tv-2026-12/settings.png" alt="Настройки ToBeVPN Android TV" width="260" /></td>
     </tr>
   </table>
 </div>
